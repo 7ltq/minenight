@@ -34,6 +34,12 @@ jobs:
           mkdir -p target/sus-test
           javac -d target/sus-test src/main/java/de/minenight/allinone/SuspicionHistory.java src/test/java/de/minenight/allinone/SuspicionHistoryTest.java
           java -cp target/sus-test de.minenight.allinone.SuspicionHistoryTest
+      - name: Audit MineNight message call sites
+        run: python3 tools/verify_messages.py
+      - name: Run MineNight message regression checks
+        run: |
+          mvn -B dependency:build-classpath -DincludeScope=test -Dmdep.outputFile=target/test-classpath.txt
+          java -cp "target/classes:target/test-classes:$(cat target/test-classpath.txt)" de.minenight.allinone.MineNightMessagesTest
       - name: Verify no embedded anti-cheat
         run: |
           python3 -c "import zipfile; z=zipfile.ZipFile('target/MineNightAllInOne.jar'); assert not any(n.startswith(('com/deathmotion/totemguard/', 'ac/grim/grimac/', 'de/minenight/totemmonitor/')) or n.endswith('/AntiCheatModule.class') for n in z.namelist()); assert z.testzip() is None"

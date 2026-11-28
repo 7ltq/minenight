@@ -5,11 +5,11 @@ chat:
 
 join:
   enabled: true
-  message: "<#8298C4>[<#91B2FF>+<#8298C4>] <white>{player}"
+  message: "<white>{player} <#B7C7E8>joined the server."
 
 quit:
   enabled: true
-  message: "<#8298C4>[<#6685E8>-<#8298C4>] <white>{player}"
+  message: "<white>{player} <#B7C7E8>left the server."
 
 groups: {}
 players: {}

@@ -53,11 +53,10 @@ destinations:
     icon: END_STONE
     slot: 22
 messages:
-  no-permission: '<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#6685E8>No permission.'
+  no-permission: '<#6685E8>No permission.'
   player-only: '<#6685E8>Only players can use this command.'
-  searching: '<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Finding a safe location...'
-  teleported: '<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#91B2FF>Teleported to {destination}!'
-  already-searching: '<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#91B2FF>Your RTP is already in progress.'
+  teleported: '<#91B2FF>Teleported to {destination}!'
+  already-searching: '<#91B2FF>Your RTP is already in progress.'
   destination-disabled: '<#6685E8>This destination is disabled.'
   world-not-found: '<#6685E8>World {world} is not loaded. Check config.yml.'
   overworld-only: '<#6685E8>RTP destinations must be Overworld worlds.'

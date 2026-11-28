@@ -76,9 +76,7 @@ final class MineNightVoteListener implements Listener, CommandExecutor {
         } catch (IOException error) {
             plugin.getLogger().warning("Could not save vote counts: " + error.getClass().getSimpleName());
         }
-        Bukkit.broadcast(de.minenight.allinone.MineNightMessages.format(Component.text("MineNight", NamedTextColor.AQUA)
-                .append(Component.text(" » ", NamedTextColor.GRAY))
-                .append(Component.text(username, NamedTextColor.AQUA))
+        Bukkit.broadcast(de.minenight.allinone.MineNightMessages.format(Component.text(username, NamedTextColor.AQUA)
                 .append(Component.text(" voted for MineNight!", NamedTextColor.WHITE))));
     }
 
@@ -104,9 +102,7 @@ final class MineNightVoteListener implements Listener, CommandExecutor {
         int today = LocalDate.now(ZoneOffset.UTC).toString().equals(data.getString(key + ".date"))
                 ? data.getInt(key + ".today", 0) : 0;
         String displayName = data.getString(key + ".name", username);
-        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("MineNight", NamedTextColor.AQUA)
-                .append(Component.text(" » ", NamedTextColor.GRAY))
-                .append(Component.text(displayName, NamedTextColor.AQUA))
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text(displayName, NamedTextColor.AQUA)
                 .append(Component.text(" has " + total + " confirmed votes (" + today + " today).", NamedTextColor.WHITE))));
         if (!active) sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Vote listener is inactive. Counts may be outdated.", NamedTextColor.GRAY)));
         return true;

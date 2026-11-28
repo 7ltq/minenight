@@ -22,4 +22,4 @@ commands:
   hide-plugin-list-suggestions: true
 
 messages:
-  no-permission: '<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#6685E8>You do not have permission to use this command.'
+  no-permission: '<#6685E8>You do not have permission to use this command.'

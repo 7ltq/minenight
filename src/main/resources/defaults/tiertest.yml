@@ -46,7 +46,6 @@ settings:
   arena-radius: 150
   rerun-seconds: 8
 messages:
-  prefix: '§8[§9MineNight§8] §7'
   blocked: '§cThat action is unavailable during a tier test.'
   invite-expired: 'Tier test invitation expired.'
   match-aborted: 'Tier test cancelled. Your original inventory will be restored.'

@@ -260,7 +260,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     }
 
     private void sendDropStatus(CommandSender sender) {
-        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Block drops: "
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#B7C7E8>Block drops: "
             + (blockDropsEnabled ? "<#6685E8>DISABLED" : "<#91B2FF>ENABLED") + "<#B7C7E8>. Suppressed blocks: <white>" + suppressedBlockDrops)));
     }
 
@@ -298,7 +298,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     }
 
     private void sendMobStatus(CommandSender sender) {
-        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Mob spawning: "
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#B7C7E8>Mob spawning: "
             + (noMobsEnabled ? "<#6685E8>BLOCKED" : "<#91B2FF>ALLOWED") + "<#B7C7E8>. Blocked so far: <white>" + blockedMobs)));
     }
 
@@ -360,14 +360,14 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
                 reloadConfig();
                 loadOptions();
-                sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#B7C7E8>» <#91B2FF>Configuration reloaded.")));
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#91B2FF>Configuration reloaded.")));
                 return true;
             }
             Runtime runtime = Runtime.getRuntime();
             long used = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024);
             long allocated = runtime.totalMemory() / (1024 * 1024);
             long max = runtime.maxMemory() / (1024 * 1024);
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight Performance</gradient>")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#B7C7E8>Performance")));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Memory: " + used + " / " + allocated + " MiB allocated (max " + max + " MiB)"));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tracked dropped items: " + trackedItems.size() + " | Removed: " + removedItems));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Item lifetime: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn, " + spawnDespawnTicks / 20 + " seconds within " + Math.sqrt(spawnRadiusSquared) + " blocks of /prac spawn" : "disabled")));

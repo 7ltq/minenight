@@ -119,7 +119,7 @@ public final class MineNightUtility extends MineNightModule implements Listener 
             return true;
         }
         if (cmd.equals("vote")) {
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<gradient:#4682B4:#91C8FF><bold>MineNight Votes</bold></gradient> <gray>» <white>Support our server:</white>")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<white>Support our server:</white>")));
             String[][] sites = {
                     {"Minecraft.buzz", "https://minecraft.buzz/vote/minenight"},
                     {"MinecraftServers", "https://minecraftservers.org/vote/696400"},
@@ -148,7 +148,7 @@ public final class MineNightUtility extends MineNightModule implements Listener 
                 sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#6685E8>This link is not configured correctly.")));
                 return true;
             }
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<gradient:#4B63C4:#91B2FF><bold>MineNight</bold></gradient> <#8298C4>» <#B7C7E8>" +
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#B7C7E8>" +
                     (cmd.equals("discord") ? "Discord: " : "Website: "))
                     .append(net.kyori.adventure.text.Component.text(url)
                             .color(net.kyori.adventure.text.format.NamedTextColor.AQUA)
@@ -174,7 +174,7 @@ public final class MineNightUtility extends MineNightModule implements Listener 
                 Bukkit.getScheduler().runTask(core(), () -> {
                     if (!player.isOnline()) return;
                     if (error == null && Boolean.TRUE.equals(success)) {
-                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<gradient:#4B63C4:#91B2FF>Returned to your previous location.</gradient>")));
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#B7C7E8>Returned to your previous location.")));
                     } else {
                         player.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#6685E8>Could not teleport to your saved return location.")));
                     }

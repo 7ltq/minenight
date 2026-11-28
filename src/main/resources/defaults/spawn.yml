@@ -10,7 +10,6 @@ settings:
   override-respawn-location: true
   spawn-command-allowed-during-combat: false
 messages:
-  prefix: '<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» '
   set: '<#91B2FF>Practice spawn has been set.'
   arrived: '<#B7C7E8>Teleported to spawn.'
   no-spawn: '<#6685E8>Spawn world is not loaded.'
