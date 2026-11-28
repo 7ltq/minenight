@@ -50,6 +50,12 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
             ip.setTabCompleter(this);
         }
         Bukkit.getPluginManager().registerEvents(this, core());
+        try{
+            Bukkit.getPluginManager().registerEvents(new RealPlayerSuggestions(getLogger()),core());
+            for(Player player:Bukkit.getOnlinePlayers())player.updateCommands();
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError error){
+            getLogger().warning("MineNight real-player suggestions unavailable: "+error);
+        }
         startUpdates();
         startActionbar();
         getLogger().info("MineNightTab enabled.");

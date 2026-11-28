@@ -47,12 +47,15 @@ jobs:
         run: |
           zip -r MineNightAllInOne-source.zip . \
             -x '.git/*' 'target/*' '.build-tools/*'
+      - name: Package experimental headless tab resource pack
+        run: python3 tools/build_headless_tab_pack.py
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: MineNightAllInOne-build
           path: |
             target/MineNightAllInOne.jar
+            target/MineNight-Headless-Tab-1.21.11.zip
             MineNightAllInOne-source.zip
           if-no-files-found: error
           retention-days: 14
