@@ -64,6 +64,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         final Set<UUID> absent = new HashSet<>();
         final Set<UUID> rerunUsed = new HashSet<>();
         final Map<UUID,Long> lastRegear=new HashMap<>();
+        final Set<UUID> regearMenus=new HashSet<>();
         final Map<UUID, Objective> boards = new HashMap<>();
         final Map<UUID, Location> origins = new HashMap<>();
         boolean enteredArena;
@@ -94,6 +95,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         final Inventory inventory;
         Stage stage;
         Runnable resume;
+        boolean regear;
         Menu(UUID owner, int size, Component title) {
             this.owner = owner;
             inventory = size == 27 ? Bukkit.createInventory(this, InventoryType.BARREL, title) : Bukkit.createInventory(this, size, title);
@@ -998,11 +1000,14 @@ public final class TierTestModule extends MineNightModule implements Listener {
             if(error!=null||!Boolean.TRUE.equals(ok))getLogger().warning("[TierTest] Could not return "+p.getName()+" to the original location: "+error);
         });
     }
+    @EventHandler public void closeRegear(InventoryCloseEvent event){
+        if(event.getInventory().getHolder() instanceof Menu menu&&menu.regear){Match m=matches.get(menu.owner);if(m!=null)m.regearMenus.remove(menu.owner);}
+    }
     private void clearContainers(Match m){
         for(Location l:new ArrayList<>(m.containers.keySet())){
             Block block=l.getBlock();if(block.getState() instanceof ShulkerBox||block.getType()==Material.ENDER_CHEST)block.setType(Material.AIR,false);
         }
-        m.containers.clear();m.regearBoxes.clear();
+        m.containers.clear();m.regearBoxes.clear();m.regearMenus.clear();
         for(UUID id:new ArrayList<>(m.droppedBy.keySet())){
             Entity item=Bukkit.getEntity(id);if(item!=null)item.remove();roundDrops.remove(id,m);
         }
@@ -1099,12 +1104,24 @@ public final class TierTestModule extends MineNightModule implements Listener {
     public boolean regear(Player p){
         Match m=matches.get(p.getUniqueId());
         if(!isActive(p)){say(p,"§cRegear is available during an active round only.");return true;}
-        if(!regearReady(p))return true;
-        long now=System.currentTimeMillis();
-        long wait=1000L*setting("regear.command-cooldown-seconds",5,0,300)-(now-m.lastRegear.getOrDefault(p.getUniqueId(),0L));
-        if(wait>0){say(p,"§cWait "+((wait+999)/1000)+" seconds before regearing again.");return true;}
-        refillValidated(p,m);m.lastRegear.put(p.getUniqueId(),now);
+        UUID id=p.getUniqueId();
+        if(!regearCooldownReady(p,m))return true;
+        for(ItemStack item:p.getInventory().getContents())if(validRegearItem(item,m,id)){say(p,"You already have a Regear Shulker.");return true;}
+        if(validRegearItem(p.getItemOnCursor(),m,id)||m.regearBoxes.containsValue(id)||m.regearMenus.contains(id)){say(p,"You already have a pending regear.");return true;}
+        if(p.getInventory().firstEmpty()<0){say(p,"§cFree an inventory slot first.");return true;}
+        ItemStack item=icon(Material.PURPLE_SHULKER_BOX,"§bRegear Shulker","Place and open to restock your tier kit.","Single-use");
+        ItemMeta meta=item.getItemMeta();
+        meta.getPersistentDataContainer().set(regearKey,org.bukkit.persistence.PersistentDataType.STRING,regearToken(m,id));
+        item.setItemMeta(meta);
+        p.getInventory().setItem(p.getInventory().firstEmpty(),item);
+        p.updateInventory();
+        say(p,"§aRegear Shulker added. Place and open it.");
         return true;
+    }
+    private boolean regearCooldownReady(Player p,Match m){
+        long wait=1000L*setting("regear.command-cooldown-seconds",5,0,300)-(System.currentTimeMillis()-m.lastRegear.getOrDefault(p.getUniqueId(),0L));
+        if(wait<=0)return true;
+        say(p,"§cWait "+((wait+999)/1000)+" seconds before regearing again.");return false;
     }
     private boolean regearReady(Player p){
         if(!getConfig().getBoolean("settings.regear.allow-while-using-elytra",true)&&p.isGliding()){say(p,"§cYou cannot regear while gliding.");return false;}
@@ -1126,12 +1143,17 @@ public final class TierTestModule extends MineNightModule implements Listener {
         ((KitModule)core().module("kits")).refillTierPlayer(p,m.kits.get(p.getUniqueId()),external,rules(m.type).regearLimits());
     }
     private void openRegear(Player p,Match m){
-        Menu menu=menu(p,27,"Regear");footer(menu,18,26);
-        put(menu,13,icon(Material.LIME_DYE,"§a§lRegear Now","Restore eligible slots","Only items from your validated kit"),()->{
-            if(!isActive(p)||matches.get(p.getUniqueId())!=m||!regearReady(p))return;
-            refillValidated(p,m);p.closeInventory();
+        UUID id=p.getUniqueId();long epoch=m.epoch;
+        if(!m.regearMenus.add(id))return;
+        Menu menu=menu(p,27,"Regear");footer(menu,18,26);menu.regear=true;
+        put(menu,13,icon(Material.SHULKER_SHELL,"§a§lRegear Now","Restore eligible kit slots","Single-use"),()->{
+            if(!isActive(p)||matches.get(id)!=m||m.epoch!=epoch||!m.regearMenus.contains(id)||!regearReady(p)||!regearCooldownReady(p,m))return;
+            m.regearMenus.remove(id);
+            p.closeInventory();
+            refillValidated(p,m);m.lastRegear.put(id,System.currentTimeMillis());
         });
         display(p,menu);
+        if(p.getOpenInventory().getTopInventory()!=menu.inventory)m.regearMenus.remove(id);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void pickup(EntityPickupItemEvent event){
         Item item=event.getItem();Match dropped=roundDrops.get(item.getUniqueId());
@@ -1171,7 +1193,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         if(block!=null){
             if(m!=null&&m.regearBoxes.containsKey(block.getLocation())){
                 event.setCancelled(true);
-                if(event.getAction()==Action.RIGHT_CLICK_BLOCK&&event.getHand()==EquipmentSlot.HAND&&isActive(p)&&p.getUniqueId().equals(m.regearBoxes.get(block.getLocation()))&&regearReady(p)){
+                if(event.getAction()==Action.RIGHT_CLICK_BLOCK&&event.getHand()==EquipmentSlot.HAND&&isActive(p)&&p.getUniqueId().equals(m.regearBoxes.get(block.getLocation()))&&regearReady(p)&&regearCooldownReady(p,m)){
                     m.regearBoxes.remove(block.getLocation());m.containers.remove(block.getLocation());block.setType(Material.AIR,false);openRegear(p,m);
                 }
                 return;
@@ -1198,7 +1220,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         if(m.stage!=Stage.ACTIVE||region!=m){event.setCancelled(true);return;}
         Block block=event.getBlockPlaced();boolean shulker=block.getState() instanceof ShulkerBox;
         if(shulker&&regearItem(event.getItemInHand())){
-            if(!validRegearItem(event.getItemInHand(),m,p.getUniqueId())||!regearReady(p)||m.regearBoxes.containsValue(p.getUniqueId()))event.setCancelled(true);
+            if(!validRegearItem(event.getItemInHand(),m,p.getUniqueId())||!regearReady(p)||!regearCooldownReady(p,m)||m.regearBoxes.containsValue(p.getUniqueId())||m.regearMenus.contains(p.getUniqueId()))event.setCancelled(true);
             return;
         }
         if(shulker||block.getType()==Material.ENDER_CHEST){
