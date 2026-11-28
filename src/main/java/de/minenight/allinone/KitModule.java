@@ -36,6 +36,8 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.EventPriority;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -350,8 +352,8 @@ public final class KitModule extends MineNightModule implements Listener {
         inv.setItem(30, icon(Material.ANVIL, "Repair Inventory",
                 "§7Repairs all carried and worn items"));
         inv.setItem(32, icon(Material.BLUE_SHULKER_BOX, "Regear Shulker",
-                "§7Use §f/regear §7to get one",
-                "§7Single-use and disappears after opening"));
+                "§7Use §f/regear §7or §f/rg §7to get one",
+                "§7Drop to restock, or place and open"));
         inv.setItem(33, icon(Material.ENDER_CHEST, "Shared Kitroom",
                 "§7Open the shared item selection",
                 "§7Same supplies for every player",
@@ -507,8 +509,8 @@ public final class KitModule extends MineNightModule implements Listener {
 
     private ItemStack regearBox() {
         ItemStack box = icon(Material.PURPLE_SHULKER_BOX, "Regear Shulker",
-                "§7Place it after combat delay",
-                "§7Single-use: disappears after opening");
+                "§7Drop or place it after combat delay",
+                "§7Single-use");
         ItemMeta meta = box.getItemMeta();
         meta.getPersistentDataContainer().set(shulkerKey, PersistentDataType.BYTE, (byte) 1);
         box.setItemMeta(meta);
@@ -519,6 +521,43 @@ public final class KitModule extends MineNightModule implements Listener {
         if (event.getEntity() instanceof Player player) {
             lastHit.put(player.getUniqueId(), System.currentTimeMillis());
         }
+    }
+
+    private boolean normalRegearItem(ItemStack item){
+        return item!=null&&item.getType()==Material.PURPLE_SHULKER_BOX&&item.hasItemMeta()
+            &&item.getItemMeta().getPersistentDataContainer().has(shulkerKey,PersistentDataType.BYTE);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void validateRegearDrop(PlayerDropItemEvent event){
+        Player player=event.getPlayer();
+        if(!normalRegearItem(event.getItemDrop().getItemStack())||de.minenight.tiertest.TierTestModule.locked(player))return;
+        if(!player.hasPermission("minenight.kits.use")){
+            event.setCancelled(true);return;
+        }
+        long wait=regearWaitMillis(player);
+        if(wait>0){
+            event.setCancelled(true);
+            player.sendMessage(MineNightMessages.format("Wait "+((wait+999)/1000)+" seconds after taking damage."));
+            return;
+        }
+        int kit=activeKits.getOrDefault(player.getUniqueId(),1);
+        if(!kitExists(player.getUniqueId(),kit)){
+            event.setCancelled(true);
+            player.sendMessage(MineNightMessages.format("Save kit "+kit+" first."));
+        }
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void useDroppedRegear(PlayerDropItemEvent event){
+        Player player=event.getPlayer();
+        if(!normalRegearItem(event.getItemDrop().getItemStack())||de.minenight.tiertest.TierTestModule.locked(player))return;
+        int kit=activeKits.getOrDefault(player.getUniqueId(),1);
+        event.getItemDrop().setPickupDelay(Integer.MAX_VALUE);
+        event.getItemDrop().remove();
+        Bukkit.getScheduler().runTask(core(),()->{
+            if(player.isOnline()&&!player.isDead()&&!de.minenight.tiertest.TierTestModule.locked(player))refillPlayer(player,kit);
+        });
     }
 
     @EventHandler public void onPlace(BlockPlaceEvent event) {

@@ -1054,7 +1054,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         if(Set.of("tiertest","rerun","msg","tell","w","r","reply").contains(command))return;
         if(editingKit(event.getPlayer())&&(Set.of("kit","kitroom","copy","copykit").contains(command)||command.matches("k[1-9]")))return;
         if(isActive(event.getPlayer())&&Set.of("tpa","tpahere","tpaccept","tpadecline").contains(command))return;
-        if(command.equals("regear")&&isActive(event.getPlayer()))return;
+        if(Set.of("regear","rg").contains(command)&&isActive(event.getPlayer()))return;
         event.setCancelled(true);say(event.getPlayer(),msg("blocked","Action unavailable during a tier test."));
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void teleportGuard(PlayerTeleportEvent event){
@@ -1133,7 +1133,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         for(ItemStack item:p.getInventory().getContents())if(validRegearItem(item,m,id)){say(p,"You already have a Regear Shulker.");return true;}
         if(validRegearItem(p.getItemOnCursor(),m,id)||m.regearBoxes.containsValue(id)||m.regearMenus.contains(id)){say(p,"You already have a pending regear.");return true;}
         if(p.getInventory().firstEmpty()<0){say(p,"§cFree an inventory slot first.");return true;}
-        ItemStack item=icon(Material.PURPLE_SHULKER_BOX,"§bRegear Shulker","Wait "+setting("regear.damage-cooldown-seconds",5,5,300)+" seconds after taking damage.","Place and open to restock your tier kit.","Single-use");
+        ItemStack item=icon(Material.PURPLE_SHULKER_BOX,"§bRegear Shulker","Wait "+setting("regear.damage-cooldown-seconds",5,5,300)+" seconds after taking damage.","Drop to restock instantly, or place and open.","Single-use");
         ItemMeta meta=item.getItemMeta();
         meta.getPersistentDataContainer().set(regearKey,org.bukkit.persistence.PersistentDataType.STRING,regearToken(m,id));
         item.setItemMeta(meta);
@@ -1197,10 +1197,32 @@ public final class TierTestModule extends MineNightModule implements Listener {
             item.remove();
             return;
         }
-        if(locked(p)&&(!isActive(p)||regearItem(event.getItemDrop().getItemStack())||!inside(m,event.getItemDrop().getLocation())))event.setCancelled(true);
+        ItemStack stack=event.getItemDrop().getItemStack();
+        if(regearItem(stack)){
+            UUID id=p.getUniqueId();
+            if(m==null||!isActive(p)||!validRegearItem(stack,m,id)||!inside(m,event.getItemDrop().getLocation())
+                    ||m.regearBoxes.containsValue(id)||m.regearMenus.contains(id)||!regearReady(p)||!regearCooldownReady(p,m)){
+                event.setCancelled(true);
+            }
+            return;
+        }
+        if(locked(p)&&(!isActive(p)||!inside(m,event.getItemDrop().getLocation())))event.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void trackDrop(PlayerDropItemEvent event){
         Player p=event.getPlayer();Match m=matches.get(p.getUniqueId());
+        Item dropped=event.getItemDrop();
+        if(regearItem(dropped.getItemStack())){
+            if(m!=null&&isActive(p)&&validRegearItem(dropped.getItemStack(),m,p.getUniqueId())){
+                UUID id=p.getUniqueId();long epoch=m.epoch;
+                dropped.setPickupDelay(Integer.MAX_VALUE);
+                dropped.remove();
+                m.lastRegear.put(id,System.currentTimeMillis());
+                Bukkit.getScheduler().runTask(core(),()->{
+                    if(p.isOnline()&&matches.get(id)==m&&m.epoch==epoch&&isActive(p))refillValidated(p,m);
+                });
+            }
+            return;
+        }
         if(m!=null&&isActive(p)){
             UUID item=event.getItemDrop().getUniqueId();
             roundDrops.put(item,m);m.droppedBy.put(item,p.getUniqueId());

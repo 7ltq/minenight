@@ -111,6 +111,7 @@ commands:
     usage: /copykit <player> <1-9>
     permission: minenight.kits.use
   regear:
+    aliases: [rg]
     description: Receive a regear shulker.
     permission: minenight.kits.use
   kitroom:
