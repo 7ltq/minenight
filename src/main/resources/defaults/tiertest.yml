@@ -31,6 +31,10 @@ rules:
       - EXPERIENCE_BOTTLE
 
 settings:
+  regear:
+    command-cooldown-seconds: 5
+    damage-cooldown-seconds: 5
+    allow-while-using-elytra: true
   invitation-seconds: 60
   setup-seconds: 180
   countdown-seconds: 3

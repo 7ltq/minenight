@@ -63,6 +63,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         final Set<UUID> dead = new HashSet<>();
         final Set<UUID> absent = new HashSet<>();
         final Set<UUID> rerunUsed = new HashSet<>();
+        final Map<UUID,Long> lastRegear=new HashMap<>();
         final Map<UUID, Objective> boards = new HashMap<>();
         final Map<UUID, Location> origins = new HashMap<>();
         boolean enteredArena;
@@ -1099,11 +1100,15 @@ public final class TierTestModule extends MineNightModule implements Listener {
         Match m=matches.get(p.getUniqueId());
         if(!isActive(p)){say(p,"§cRegear is available during an active round only.");return true;}
         if(!regearReady(p))return true;
-        refillValidated(p,m);
+        long now=System.currentTimeMillis();
+        long wait=1000L*setting("regear.command-cooldown-seconds",5,0,300)-(now-m.lastRegear.getOrDefault(p.getUniqueId(),0L));
+        if(wait>0){say(p,"§cWait "+((wait+999)/1000)+" seconds before regearing again.");return true;}
+        refillValidated(p,m);m.lastRegear.put(p.getUniqueId(),now);
         return true;
     }
     private boolean regearReady(Player p){
-        long wait=((KitModule)core().module("kits")).regearWaitMillis(p);
+        if(!getConfig().getBoolean("settings.regear.allow-while-using-elytra",true)&&p.isGliding()){say(p,"§cYou cannot regear while gliding.");return false;}
+        long wait=((KitModule)core().module("kits")).regearWaitMillis(p,1000L*setting("regear.damage-cooldown-seconds",5,0,300));
         if(wait<=0)return true;
         say(p,"§cWait "+((wait+999)/1000)+" seconds after taking damage.");return false;
     }
@@ -1118,11 +1123,11 @@ public final class TierTestModule extends MineNightModule implements Listener {
             for(ItemStack item:box.getSnapshotInventory().getContents())collectExternal(item,external);
         }
         for(var entry:m.droppedBy.entrySet())if(entry.getValue().equals(p.getUniqueId())&&Bukkit.getEntity(entry.getKey()) instanceof Item item&&item.isValid())collectExternal(item.getItemStack(),external);
-        ((KitModule)core().module("kits")).refillTierPlayer(p,m.kits.get(p.getUniqueId()),external);
+        ((KitModule)core().module("kits")).refillTierPlayer(p,m.kits.get(p.getUniqueId()),external,rules(m.type).regearLimits());
     }
     private void openRegear(Player p,Match m){
         Menu menu=menu(p,27,"Regear");footer(menu,18,26);
-        put(menu,13,icon(Material.LIME_DYE,"§a§lRegear Now","Restock the existing kitroom whitelist","Only items from your validated kit"),()->{
+        put(menu,13,icon(Material.LIME_DYE,"§a§lRegear Now","Restore eligible slots","Only items from your validated kit"),()->{
             if(!isActive(p)||matches.get(p.getUniqueId())!=m||!regearReady(p))return;
             refillValidated(p,m);p.closeInventory();
         });

@@ -95,6 +95,8 @@ public final class TierKitRules {
         return normalized.startsWith("minecraft:") ? normalized.substring(10) : normalized;
     }
 
+    public Map<Material,Integer> regearLimits(){return limits;}
+
     public Result sanitize(TierKitSnapshot source) {
         Budget budget = new Budget();
         ItemStack[] armor = cleanArray(source.armor(), budget, false, "armor");

@@ -516,7 +516,7 @@ public final class KitModule extends MineNightModule implements Listener {
         return box;
     }
 
-    @EventHandler public void onDamage(EntityDamageEvent event) {
+    @EventHandler(priority=org.bukkit.event.EventPriority.MONITOR,ignoreCancelled=true) public void onDamage(EntityDamageEvent event) {
         if (event.getEntity() instanceof Player player) {
             lastHit.put(player.getUniqueId(), System.currentTimeMillis());
         }
@@ -608,8 +608,9 @@ public final class KitModule extends MineNightModule implements Listener {
 
     public long regearDelayMillis() { return Math.max(0, getConfig().getLong("regear.combat-delay-seconds",10)) * 1000L; }
     public long regearWaitMillis(Player player) {
-        return Math.max(0,regearDelayMillis()-(System.currentTimeMillis()-lastHit.getOrDefault(player.getUniqueId(),0L)));
+        return regearWaitMillis(player,regearDelayMillis());
     }
+    public long regearWaitMillis(Player player,long delay){return Math.max(0,delay-(System.currentTimeMillis()-lastHit.getOrDefault(player.getUniqueId(),0L)));}
     private static boolean tierRefillable(ItemStack item){
         if(item==null||item.getType().isAir())return false;
         Material material=item.getType();
@@ -618,86 +619,76 @@ public final class KitModule extends MineNightModule implements Listener {
                 &&!name.endsWith("_HELMET")&&!name.endsWith("_CHESTPLATE")&&!name.endsWith("_LEGGINGS")&&!name.endsWith("_BOOTS")
                 &&!name.endsWith("_HORSE_ARMOR")&&!name.endsWith("_NAUTILUS_ARMOR")&&material!=Material.WOLF_ARMOR;
     }
-    private static boolean isShulker(ItemStack item){return item!=null&&item.getType().name().endsWith("SHULKER_BOX");}
-    private static void flatten(ItemStack item,List<ItemStack> list){
-        if(item==null||item.getType().isAir())return;
-        if(isShulker(item)&&item.getItemMeta() instanceof org.bukkit.inventory.meta.BlockStateMeta meta&&meta.getBlockState() instanceof org.bukkit.block.ShulkerBox box){
-            list.add(new ItemStack(item.getType()));
-            for(ItemStack nested:box.getSnapshotInventory().getContents())flatten(nested,list);
-        }else list.add(item);
+    private static boolean present(ItemStack item){return item!=null&&!item.getType().isAir()&&item.getAmount()>0;}
+    private static org.bukkit.block.ShulkerBox shulker(ItemStack item){
+        if(!present(item)||!item.getType().name().endsWith("SHULKER_BOX"))return null;
+        if(item.getItemMeta() instanceof org.bukkit.inventory.meta.BlockStateMeta meta&&meta.getBlockState() instanceof org.bukkit.block.ShulkerBox box)return box;
+        return null;
     }
-    public void refillTierPlayer(Player player,de.minenight.tiertest.TierKitSnapshot kit,List<ItemStack> external){
+    private static void countTierItem(ItemStack item,Map<Material,Integer> totals,int direction){
+        if(!present(item))return;
+        totals.merge(item.getType(),direction*item.getAmount(),Integer::sum);
+        var box=shulker(item);
+        if(box!=null)for(ItemStack nested:box.getSnapshotInventory().getContents())countTierItem(nested,totals,direction);
+    }
+    private static ItemStack cappedCopy(ItemStack template,Map<Material,Integer> limits,Map<Material,Integer> totals){
+        if(!tierRefillable(template))return null;
+        int cap=limits.getOrDefault(template.getType(),Integer.MAX_VALUE);
+        int count=Math.min(template.getAmount(),Math.max(0,cap-totals.getOrDefault(template.getType(),0)));
+        if(count==0)return null;
+        ItemStack result=template.clone();result.setAmount(count);
+        totals.merge(result.getType(),count,Integer::sum);
+        return result;
+    }
+    private static ItemStack restoreTierSlot(ItemStack current,ItemStack saved,Map<Material,Integer> limits,Map<Material,Integer> totals){
+        if(!tierRefillable(saved)||present(current)&&current.getType()!=saved.getType())return current;
+        var templateBox=shulker(saved);
+        if(templateBox==null){
+            countTierItem(current,totals,-1);
+            ItemStack replacement=cappedCopy(saved,limits,totals);
+            if(replacement==null){countTierItem(current,totals,1);return current;}
+            return replacement;
+        }
+        var currentBox=shulker(current);
+        ItemStack[] old=currentBox==null?new ItemStack[27]:currentBox.getSnapshotInventory().getContents();
+        ItemStack[] target=templateBox.getSnapshotInventory().getContents();
+        countTierItem(current,totals,-1);
+        ItemStack replacement=cappedCopy(saved,limits,totals);
+        if(replacement==null){countTierItem(current,totals,1);return current;}
+        ItemStack[] contents=new ItemStack[27];
+        for(int i=0;i<contents.length;i++)if(present(old[i])&&!tierRefillable(old[i])){
+            contents[i]=old[i].clone();countTierItem(contents[i],totals,1);
+        }
+        for(int i=0;i<contents.length;i++)if(contents[i]==null&&shulker(target[i])==null){
+            contents[i]=cappedCopy(target[i],limits,totals);
+        }
+        var meta=(org.bukkit.inventory.meta.BlockStateMeta)replacement.getItemMeta();
+        var box=(org.bukkit.block.ShulkerBox)meta.getBlockState();
+        box.getSnapshotInventory().setContents(contents);meta.setBlockState(box);replacement.setItemMeta(meta);
+        return replacement;
+    }
+    public void refillTierPlayer(Player player,de.minenight.tiertest.TierKitSnapshot kit,List<ItemStack> external,Map<Material,Integer> limits){
         if(!(core().module("tiertest") instanceof de.minenight.tiertest.TierTestModule tier)||!tier.isActive(player))return;
         PlayerInventory inv=player.getInventory();
-        ItemStack[] storage=inv.getStorageContents(),armor=inv.getArmorContents(),offhand={inv.getItemInOffHand()},ender=player.getEnderChest().getContents();
-        ItemStack[][] actual={storage,armor,offhand,ender},desired={kit.storage(),kit.armor(),new ItemStack[]{kit.offhand()},kit.ender()};
-        List<ItemStack> targets=new ArrayList<>(),owned=new ArrayList<>();
-        for(ItemStack[] array:desired)for(ItemStack item:array)flatten(item,targets);
-        for(ItemStack[] array:actual)for(ItemStack item:array)flatten(item,owned);
-        for(ItemStack item:external)flatten(item,owned);
-        int added=0;
-        for(int section=0;section<actual.length;section++)for(int slot=0;slot<actual[section].length;slot++){
-            ItemStack wanted=desired[section][slot],current=actual[section][slot];
-            if(!tierRefillable(wanted))continue;
-            if(isShulker(wanted)){
-                if(current==null||current.getType().isAir()){
-                    int targetBoxes=0,ownedBoxes=0;
-                    for(ItemStack item:targets)if(item.getType()==wanted.getType())targetBoxes+=item.getAmount();
-                    for(ItemStack item:owned)if(item.getType()==wanted.getType())ownedBoxes+=item.getAmount();
-                    if(ownedBoxes>=targetBoxes)continue;
-                    current=new ItemStack(wanted.getType());
-                    actual[section][slot]=current;owned.add(current.clone());added++;
-                }
-                if(current.getType()!=wanted.getType()||!(current.getItemMeta() instanceof org.bukkit.inventory.meta.BlockStateMeta currentMeta)||!(wanted.getItemMeta() instanceof org.bukkit.inventory.meta.BlockStateMeta wantedMeta)||!(currentMeta.getBlockState() instanceof org.bukkit.block.ShulkerBox box)||!(wantedMeta.getBlockState() instanceof org.bukkit.block.ShulkerBox template))continue;
-                ItemStack[] contents=box.getSnapshotInventory().getContents(),goal=template.getSnapshotInventory().getContents();
-                for(int i=0;i<contents.length;i++){ItemStack previous=contents[i];contents[i]=refillTierSlot(previous,goal[i],targets,owned);added+=amount(contents[i])-amount(previous);}
-                box.getSnapshotInventory().setContents(contents);currentMeta.setBlockState(box);current.setItemMeta(currentMeta);
-            }else{
-                ItemStack updated=refillTierSlot(current,wanted,targets,owned);
-                added+=amount(updated)-amount(current);actual[section][slot]=updated;
-            }
+        ItemStack[] storage=inv.getStorageContents();
+        ItemStack[] target=kit.storage();
+        Map<Material,Integer> totals=new HashMap<>();
+        for(ItemStack item:inv.getContents())countTierItem(item,totals,1);
+        for(ItemStack item:player.getEnderChest().getContents())countTierItem(item,totals,1);
+        for(ItemStack item:external)countTierItem(item,totals,1);
+        int changed=0;
+        for(int slot=0;slot<storage.length;slot++){
+            ItemStack replacement=restoreTierSlot(storage[slot],target[slot],limits,totals);
+            if(!java.util.Objects.equals(storage[slot],replacement))changed++;
+            storage[slot]=replacement;
         }
-        // Top up matching stacks or free inventory slots when the original slot is occupied.
-        for(ItemStack wanted:targets){
-            if(!tierRefillable(wanted)||isShulker(wanted))continue;
-            for(int slot=0;slot<storage.length;slot++){
-                ItemStack current=storage[slot];
-                if(amount(current)==0||!tierMatches(current,wanted))continue;
-                ItemStack goal=wanted.clone();goal.setAmount(wanted.getMaxStackSize());
-                ItemStack result=refillTierSlot(current,goal,targets,owned);
-                added+=amount(result)-amount(current);storage[slot]=result;
-            }
-            for(int slot=0;slot<storage.length;slot++){
-                if(amount(storage[slot])!=0)continue;
-                ItemStack goal=wanted.clone();goal.setAmount(wanted.getMaxStackSize());
-                ItemStack result=refillTierSlot(null,goal,targets,owned);
-                if(result==null)break;
-                added+=amount(result);storage[slot]=result;
-            }
-        }
-        inv.setStorageContents(storage);inv.setArmorContents(armor);inv.setItemInOffHand(offhand[0]==null?new ItemStack(Material.AIR):offhand[0]);player.getEnderChest().setContents(ender);
-        player.updateInventory();player.sendMessage(PREFIX+"Regeared "+added+" item(s). Totems, Elytra, Rockets and armor are excluded.");
-    }
-    private static int amount(ItemStack item){return item==null||item.getType().isAir()?0:item.getAmount();}
-    private static boolean tierMatches(ItemStack a,ItemStack b){
-        if(a==null||b==null||a.getType()!=b.getType()||a.getType().isAir())return false;
-        if(a.isSimilar(b))return true;
-        if(a.getType().getMaxDurability()==0)return false;
-        ItemStack first=a.clone(),second=b.clone();
-        if(first.getItemMeta() instanceof Damageable x&&second.getItemMeta() instanceof Damageable y){
-            x.setDamage(0);y.setDamage(0);first.setItemMeta(x);second.setItemMeta(y);
-        }
-        return first.isSimilar(second);
-    }
-    private static ItemStack refillTierSlot(ItemStack current,ItemStack wanted,List<ItemStack> targets,List<ItemStack> owned){
-        if(!tierRefillable(wanted)||isShulker(wanted)||amount(current)>0&&!tierMatches(current,wanted))return current;
-        int target=0,have=0;
-        for(ItemStack item:targets)if(tierMatches(item,wanted))target+=item.getAmount();
-        for(ItemStack item:owned)if(tierMatches(item,wanted))have+=item.getAmount();
-        int add=Math.min(target-have,Math.min(wanted.getAmount()-amount(current),wanted.getMaxStackSize()-amount(current)));
-        if(add<=0)return current;
-        ItemStack fresh=wanted.clone();fresh.setAmount(add);owned.add(fresh.clone());
-        ItemStack result=amount(current)>0?current.clone():wanted.clone();result.setAmount(amount(current)+add);return result;
+        ItemStack offhand=inv.getItemInOffHand();
+        ItemStack newOffhand=restoreTierSlot(offhand,kit.offhand(),limits,totals);
+        if(!java.util.Objects.equals(offhand,newOffhand))changed++;
+        inv.setStorageContents(storage);
+        inv.setItemInOffHand(newOffhand==null?new ItemStack(Material.AIR):newOffhand);
+        player.updateInventory();
+        player.sendMessage(PREFIX+(changed==0?"No eligible kit slots needed restocking.":"§aRegeared "+changed+" kit slot(s)."));
     }
     private void refillFromSnapshot(Player player, ItemStack[] desiredStorage, ItemStack desiredOffhand, List<ItemStack> external) {
         PlayerInventory inv = player.getInventory();
