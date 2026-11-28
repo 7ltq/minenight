@@ -28,6 +28,7 @@ import java.util.UUID;
 
 public final class MineNightTab extends de.minenight.allinone.MineNightModule implements Listener {
     private final TabPadding padding = new TabPadding();
+    private final TextTabLayout textLayout=new TextTabLayout();
     private final java.util.Set<UUID> hiddenIp = new java.util.HashSet<>();
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
     private final Map<UUID, TabState> sentTab = new HashMap<>();
@@ -57,6 +58,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     @Override
     public void onDisable() {
         padding.close();
+        textLayout.close();
         if (task != null) task.cancel();
         if (actionbarTask != null) actionbarTask.cancel();
         sentTab.clear();
@@ -75,12 +77,8 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         task = Bukkit.getScheduler().runTaskTimer(core(), () -> {
             refreshMotd();
             boolean enabled = getConfig().getBoolean("settings.tab-enabled", true);
-            if (!enabled) { padding.close(); return; }
-            updateOrder();
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                updatePlayer(player);
-                padding.update(player, getConfig().getBoolean("settings.fixed-tab-size", true));
-            }
+            if(!enabled){padding.close();textLayout.close();return;}
+            refreshPlayers();
         }, 1L, interval);
     }
 
@@ -122,7 +120,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         return false;
     }
 
-    private void updateOrder() {
+    private List<Player> updateOrder() {
         var players = new java.util.ArrayList<Player>(Bukkit.getOnlinePlayers());
         players.sort(java.util.Comparator.comparing(this::hasRank).reversed()
                 .thenComparing(java.util.Comparator.comparingInt(this::priority).reversed())
@@ -132,17 +130,34 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
             int order = players.size() - i;
             if (player.getPlayerListOrder() != order) player.setPlayerListOrder(order);
         }
+        return players;
+    }
+    private void refreshPlayers(){
+        List<Player> ordered=updateOrder();
+        boolean headless=getConfig().getBoolean("settings.headless-tab",true);
+        boolean fixed=getConfig().getBoolean("settings.fixed-tab-size",true);
+        if(headless)padding.close();else textLayout.close();
+        for(Player player:ordered)updateName(player);
+        for(Player player:ordered){
+            updatePlayer(player,headless?textLayout.render(player,ordered,sentNames,fixed):null);
+            if(!headless)padding.update(player,fixed);
+        }
     }
 
-    private void updatePlayer(Player player) {
+    private void updatePlayer(Player player,Component grid) {
         List<String> header = getConfig().getStringList("tab.header");
         List<String> footer = getConfig().getStringList("tab.footer");
         UUID id = player.getUniqueId();
-        TabState next = new TabState(formatLines(header, player), formatLines(footer, player));
+        Component heading=formatLines(header,player);
+        if(grid!=null)heading=heading.append(Component.newline()).append(Component.newline()).append(grid);
+        TabState next = new TabState(heading, formatLines(footer, player));
         if (!next.equals(sentTab.get(id))) {
             player.sendPlayerListHeaderAndFooter(next.header(), next.footer());
             sentTab.put(id, next);
         }
+    }
+    private void updateName(Player player){
+        UUID id=player.getUniqueId();
         if (getConfig().getBoolean("settings.tab-player-names", true)) {
             Component name;
             if (isMediaPlayer(player)) {
@@ -270,9 +285,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     public void onJoin(PlayerJoinEvent event) {
         Bukkit.getScheduler().runTaskLater(core(), () -> {
             if (event.getPlayer().isOnline() && getConfig().getBoolean("settings.tab-enabled", true)) {
-                updateOrder();
-                updatePlayer(event.getPlayer());
-                padding.update(event.getPlayer(), getConfig().getBoolean("settings.fixed-tab-size", true));
+                refreshPlayers();
             }
         }, 5L);
     }
@@ -281,6 +294,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         padding.forget(event.getPlayer());
+        textLayout.forget(event.getPlayer());
         sentTab.remove(id);
         sentNames.remove(id);
     }
