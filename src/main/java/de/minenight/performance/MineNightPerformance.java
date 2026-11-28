@@ -3,7 +3,10 @@ package de.minenight.performance;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
-import org.bukkit.Chunk;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
+import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
@@ -22,8 +25,10 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerCommandSendEvent;
-import org.bukkit.event.world.ChunkLoadEvent;
-import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.event.entity.ItemMergeEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -38,6 +43,9 @@ import java.util.UUID;
 public final class MineNightPerformance extends de.minenight.allinone.MineNightModule implements Listener {
     private final Map<UUID, Item> trackedItems = new HashMap<>();
     private final Map<UUID, Long> itemFirstSeen = new HashMap<>();
+    private static final NamespacedKey ITEM_FIRST_SEEN = new NamespacedKey("minenight", "item_first_seen");
+    private BukkitTask reconcileTask;
+    private long discoveredByReconcile;
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
     private BukkitTask sweepTask;
     private int despawnTicks;
@@ -63,11 +71,6 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        // Upgrade the old 15-second default without overriding customized values.
-        if (getConfig().getInt("items.despawn-seconds", 10) == 15) {
-            getConfig().set("items.despawn-seconds", 10);
-            saveConfig();
-        }
         loadOptions();
         Bukkit.getPluginManager().registerEvents(this, core());
         getLogger().info("MineNightPerformance enabled. Item despawn: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn; " + spawnDespawnTicks / 20 + " seconds at spawn" : "disabled"));
@@ -76,6 +79,9 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     @Override
     public void onDisable() {
         if (sweepTask != null) sweepTask.cancel();
+        if (reconcileTask != null) reconcileTask.cancel();
+        sweepTask = null;
+        reconcileTask = null;
         trackedItems.clear();
         itemFirstSeen.clear();
         recentlyBrokenBlocks.clear();
@@ -99,14 +105,15 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         blockPluginCommands = getConfig().getBoolean("commands.block-plugin-list", true);
         hidePluginCommands = getConfig().getBoolean("commands.hide-plugin-list-suggestions", true);
         if (sweepTask != null) sweepTask.cancel();
+        if (reconcileTask != null) reconcileTask.cancel();
+        sweepTask = null;
+        reconcileTask = null;
         trackedItems.clear();
         itemFirstSeen.clear();
         if (despawnEnabled) {
-            for (World world : Bukkit.getWorlds()) {
-                if (excludedWorlds.contains(world.getName().toLowerCase(Locale.ROOT))) continue;
-                for (Item item : world.getEntitiesByClass(Item.class)) track(item);
-            }
+            reconcileItems();
             sweepTask = Bukkit.getScheduler().runTaskTimer(core(), this::sweepItems, 5L, 5L);
+            reconcileTask = Bukkit.getScheduler().runTaskTimer(core(), this::reconcileItems, 40L, 40L);
         }
     }
 
@@ -116,13 +123,42 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         return result;
     }
 
+    private boolean eligible(Item item) {
+        return despawnEnabled
+            && !excludedWorlds.contains(item.getWorld().getName().toLowerCase(Locale.ROOT))
+            && !excludedMaterials.contains(item.getItemStack().getType().name().toLowerCase(Locale.ROOT));
+    }
+
     private void track(Item item) {
-        if (!despawnEnabled || !item.isValid()) return;
-        if (excludedWorlds.contains(item.getWorld().getName().toLowerCase(Locale.ROOT))) return;
-        if (excludedMaterials.contains(item.getItemStack().getType().name().toLowerCase(Locale.ROOT))) return;
+        if (!eligible(item) || item.isDead()) return;
         UUID id = item.getUniqueId();
         trackedItems.put(id, item);
-        itemFirstSeen.putIfAbsent(id, System.currentTimeMillis() - Math.max(0L, (long) item.getTicksLived() * 50L));
+        if (itemFirstSeen.containsKey(id)) return;
+        long now = System.currentTimeMillis();
+        Long saved = item.getPersistentDataContainer().get(ITEM_FIRST_SEEN, PersistentDataType.LONG);
+        long first = saved != null && saved > 0 && saved <= now
+            ? saved : now - Math.max(0L, (long) item.getTicksLived() * 50L);
+        itemFirstSeen.put(id, first);
+        item.getPersistentDataContainer().set(ITEM_FIRST_SEEN, PersistentDataType.LONG, first);
+    }
+
+    private void untrack(Item item) {
+        UUID id = item.getUniqueId();
+        trackedItems.remove(id);
+        itemFirstSeen.remove(id);
+    }
+
+    private void reconcileItems() {
+        if (!despawnEnabled) return;
+        for (World world : Bukkit.getWorlds()) {
+            if (excludedWorlds.contains(world.getName().toLowerCase(Locale.ROOT))) continue;
+            for (Item item : world.getEntitiesByClass(Item.class)) {
+                if (!trackedItems.containsKey(item.getUniqueId()) && eligible(item) && item.isValid()) {
+                    track(item);
+                    discoveredByReconcile++;
+                }
+            }
+        }
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
@@ -130,25 +166,48 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         track(event.getEntity());
     }
 
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onPlayerDrop(PlayerDropItemEvent event) {
+        track(event.getItemDrop());
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onChunkLoad(ChunkLoadEvent event) {
+    public void onEntityAdded(EntityAddToWorldEvent event) {
+        if (event.getEntity() instanceof Item item) track(item);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntityRemoved(EntityRemoveFromWorldEvent event) {
+        if (event.getEntity() instanceof Item item) untrack(item);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
         if (!despawnEnabled) return;
-        if (excludedWorlds.contains(event.getWorld().getName().toLowerCase(Locale.ROOT))) return;
-        Chunk chunk = event.getChunk();
-        for (Entity entity : chunk.getEntities()) {
+        for (Entity entity : event.getEntities()) {
             if (entity instanceof Item item) track(item);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onChunkUnload(ChunkUnloadEvent event) {
-        if (!despawnEnabled) return;
-        for (Entity entity : event.getChunk().getEntities()) {
-            if (!(entity instanceof Item)) continue;
-            UUID id = entity.getUniqueId();
-            trackedItems.remove(id);
-            itemFirstSeen.remove(id);
+    public void onEntitiesUnload(EntitiesUnloadEvent event) {
+        for (Entity entity : event.getEntities()) {
+            if (entity instanceof Item item) untrack(item);
         }
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onItemMerge(ItemMergeEvent event) {
+        Item source = event.getEntity();
+        Item target = event.getTarget();
+        if (!eligible(target)) return;
+        track(source);
+        track(target);
+        long now = System.currentTimeMillis();
+        long first = Math.min(itemFirstSeen.getOrDefault(source.getUniqueId(), now),
+            itemFirstSeen.getOrDefault(target.getUniqueId(), now));
+        itemFirstSeen.put(target.getUniqueId(), first);
+        target.getPersistentDataContainer().set(ITEM_FIRST_SEEN, PersistentDataType.LONG, first);
     }
 
     private void sweepItems() {
@@ -163,16 +222,16 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             Map.Entry<UUID, Item> entry = iterator.next();
             Item item = entry.getValue();
             UUID id = entry.getKey();
-            if (!item.isValid() || item.isDead()) {
+            if (!item.isValid() || item.isDead() || !eligible(item)) {
                 iterator.remove();
                 itemFirstSeen.remove(id);
                 continue;
             }
             long ageMillis = Math.max(0L, now - itemFirstSeen.getOrDefault(id, now));
             if (ageMillis >= itemDespawnTicks(item, configuredSpawn) * 50L) {
-                item.remove();
                 iterator.remove();
                 itemFirstSeen.remove(id);
+                item.remove();
                 removedItems++;
             }
         }
@@ -369,7 +428,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             long max = runtime.maxMemory() / (1024 * 1024);
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#B7C7E8>Performance")));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Memory: " + used + " / " + allocated + " MiB allocated (max " + max + " MiB)"));
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tracked dropped items: " + trackedItems.size() + " | Removed: " + removedItems));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tracked dropped items: " + trackedItems.size() + " | Removed: " + removedItems + " | Recovered tracking: " + discoveredByReconcile));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Item lifetime: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn, " + spawnDespawnTicks / 20 + " seconds within " + Math.sqrt(spawnRadiusSquared) + " blocks of /prac spawn" : "disabled")));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Mob spawning: " + (noMobsEnabled ? "blocked" : "allowed") + " | Spawns blocked: " + blockedMobs));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Block drops: " + (blockDropsEnabled ? "disabled" : "enabled") + " | Suppressed blocks: " + suppressedBlockDrops));
