@@ -230,7 +230,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     }
 
     private void startTeleport(Player player, String biome) {
-        if (de.minenight.tiertest.TierTestModule.locked(player)) { player.sendMessage("§cYou are in a tier test."); return; }
+        if (de.minenight.tiertest.TierTestModule.locked(player)) { player.sendMessage(de.minenight.allinone.MineNightMessages.format("§cYou are in a tier test.")); return; }
         if (!inProgress.add(player.getUniqueId())) {
             reply(player, "already-searching");
             return;
@@ -259,7 +259,6 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             finish(player, "overworld-only");
             return;
         }
-        reply(player, "searching");
         int attempts = Math.max(1, Math.min(100, getConfig().getInt("teleport.max-attempts", 48)));
         search(player, world, biome, attempts);
     }
@@ -425,7 +424,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     private void reply(CommandSender sender, String key, String... replacements) {
         String message = getConfig().getString("messages." + key, "<#6685E8>" + key);
         for (int i = 0; i + 1 < replacements.length; i += 2) message = message.replace(replacements[i], replacements[i + 1]);
-        sender.sendMessage(format(message));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(format(message)));
     }
 
     private Component format(String message) {

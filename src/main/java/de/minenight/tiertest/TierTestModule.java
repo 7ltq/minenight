@@ -160,7 +160,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         return Math.max(min, Math.min(max, getConfig().getInt("settings." + key, fallback)));
     }
     private String msg(String key, String fallback) { return getConfig().getString("messages." + key, fallback); }
-    private void say(Player player, String message) { player.sendMessage(msg("prefix", "§8[§9MineNight§8] §7") + message); }
+    private void say(Player player, String message) { player.sendMessage(de.minenight.allinone.MineNightMessages.format(message)); }
     private void tell(Match m, String message) { for (UUID id : m.ids()) { Player p = Bukkit.getPlayer(id); if (p != null) say(p, message); } }
     private boolean current(Match m) { return !stopping && matches.get(m.a) == m && matches.get(m.b) == m && m.stage != Stage.END; }
     private boolean available(Player p) {return p!=null&&!matches.containsKey(p.getUniqueId())&&availableForResume(p);}
@@ -263,7 +263,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
+        if (!(sender instanceof Player p)) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Players only.")); return true; }
         UUID id=p.getUniqueId();
         String cmd=command.getName();
         Match m=matches.get(id);
@@ -410,13 +410,13 @@ public final class TierTestModule extends MineNightModule implements Listener {
         invites.put(to,invite);a.closeInventory();
         say(a,"Invitation sent to "+b.getName()+".");
         say(b,a.getName()+" invited you to a tier test.");
-        b.sendMessage(Component.text("[Accept]",net.kyori.adventure.text.format.NamedTextColor.GREEN)
+        b.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("[Accept]",net.kyori.adventure.text.format.NamedTextColor.GREEN)
                 .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tiertest accept "+a.getName()))
                 .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Accept the invitation")))
                 .append(Component.space())
                 .append(Component.text("[Decline]",net.kyori.adventure.text.format.NamedTextColor.RED)
                         .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tiertest decline "+a.getName()))
-                        .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Decline the invitation")))));
+                        .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Decline the invitation"))))));
         say(b,"You can also use /tiertest accept or /tiertest decline.");
         Bukkit.getScheduler().runTaskLater(core(),()->{if(invites.remove(to,invite)){Player p=Bukkit.getPlayer(from);if(p!=null)say(p,msg("invite-expired","Invitation expired."));}},20L*setting("invitation-seconds",60,5,300));
     }
@@ -590,7 +590,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         if(openingMenus.contains(id)||m==null||!current(m)||m.backedUp||menu.stage==null)return;
         suspendedMenus.put(id,new Resume(m,menu.stage,menu.resume,System.currentTimeMillis()+750));
         p.sendActionBar(Component.text("Tier test paused · Move or click to continue",LIGHT));
-        p.sendMessage(Component.text("[Continue Tier Test]",LIGHT).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tiertest")));
+        p.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("[Continue Tier Test]",LIGHT).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tiertest"))));
     }
     private boolean scheduleResume(Player p){
         UUID id=p.getUniqueId();Resume saved=suspendedMenus.get(id);
@@ -610,7 +610,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
     private void report(Player p,TierKitRules.Result result){
         if(result.changes().isEmpty()){say(p,"§aKit passed all configured checks.");return;}
         say(p,"§eKit corrections: "+result.changes().size()+" (saved kit unchanged).");
-        for(String change:result.changes())p.sendMessage("§7"+change);
+        for(String change:result.changes())p.sendMessage(de.minenight.allinone.MineNightMessages.format("§7"+change));
     }
     @EventHandler(priority=EventPriority.HIGHEST) public void menuClick(InventoryClickEvent event){
         if(!(event.getWhoClicked() instanceof Player p))return;
@@ -729,7 +729,6 @@ public final class TierTestModule extends MineNightModule implements Listener {
             if(p.isDead()){p.spigot().respawn();Bukkit.getScheduler().runTaskLater(core(),()->{if(current(m)&&m.epoch==epoch)startRound(m);},3);return;}
         }
         if(!(core().module("rtp") instanceof MineNightRTP rtp)){finish(m,null,"RTP module unavailable.");return;}
-        tell(m,"Finding a safe arena...");
         rtp.findTierPair(m.biome,setting("spawn-distance",15,1,64),pair->free(m,pair),()->current(m)&&m.epoch==epoch).whenComplete((pair,error)->{
             if(!current(m)||m.epoch!=epoch)return;
             if(error!=null||pair==null){failMatch(m,"arena search in "+m.biome,error==null?new IllegalStateException("No safe location found"):error);return;}
@@ -1115,7 +1114,6 @@ public final class TierTestModule extends MineNightModule implements Listener {
         item.setItemMeta(meta);
         p.getInventory().setItem(p.getInventory().firstEmpty(),item);
         p.updateInventory();
-        say(p,"§aRegear Shulker added. You can place it after "+setting("regear.damage-cooldown-seconds",5,5,300)+" seconds without taking damage.");
         return true;
     }
     private boolean regearCooldownReady(Player p,Match m){

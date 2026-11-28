@@ -71,40 +71,40 @@ public final class StaffToolsModule extends MineNightModule implements Listener 
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player staff)) {
-            sender.sendMessage("This command requires a player.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("This command requires a player."));
             return true;
         }
         switch (command.getName()) {
             case "sus" -> {
-                if(!staff.hasPermission("minenight.staff.mode")){staff.sendMessage(PREFIX+"No permission.");return true;}
+                if(!staff.hasPermission("minenight.staff.mode")){staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX+"No permission."));return true;}
                 if(args.length==0)openSus(staff,0);
                 else if(args.length==1){
                     Player target=Bukkit.getPlayerExact(args[0]);
-                    if(target==null)staff.sendMessage(PREFIX+"Player is not online.");
+                    if(target==null)staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX+"Player is not online."));
                     else openSusDetail(staff,target.getUniqueId(),0,0);
-                }else staff.sendMessage(PREFIX+"Usage: /sus [player]");
+                }else staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX+"Usage: /sus [player]"));
             }
             case "staffmode" -> {
                 if (!staff.hasPermission("minenight.staff.mode")) {
                     staffMode.remove(staff.getUniqueId());
-                    staff.sendMessage(PREFIX + "No permission.");
+                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "No permission."));
                     return true;
                 }
                 if (args.length != 0) {
-                    staff.sendMessage(PREFIX + "Usage: /staffmode");
+                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Usage: /staffmode"));
                     return true;
                 }
                 boolean enabled = staffMode.add(staff.getUniqueId());
                 if (!enabled) staffMode.remove(staff.getUniqueId());
-                staff.sendMessage(PREFIX + (enabled ? "Staff mode enabled." : "Staff mode disabled."));
+                staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + (enabled ? "Staff mode enabled." : "Staff mode disabled.")));
             }
             case "vanish" -> {
                 if (!staff.hasPermission("minenight.staff.vanish")) {
-                    staff.sendMessage(PREFIX + "No permission.");
+                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "No permission."));
                     return true;
                 }
                 if (args.length > 0) {
-                    staff.sendMessage(PREFIX + "Usage: /vanish");
+                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Usage: /vanish"));
                     return true;
                 }
                 UUID id = staff.getUniqueId();
@@ -124,7 +124,7 @@ public final class StaffToolsModule extends MineNightModule implements Listener 
                     setVanishedVisibility(viewer, staff, nowVanished && !viewer.isOp());
                 }
                 if (!nowVanished) restoreFlight(staff);
-                staff.sendMessage(PREFIX + (nowVanished ? "Vanish enabled. Flight enabled; only operators can see you." : "Vanish disabled."));
+                staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + (nowVanished ? "Vanish enabled. Flight enabled; only operators can see you." : "Vanish disabled.")));
             }
             default -> { return false; }
         }
@@ -196,7 +196,7 @@ public final class StaffToolsModule extends MineNightModule implements Listener 
                 continue;
             }
             if (value.count > 1) message = message.append(net.kyori.adventure.text.Component.text(" (+" + (value.count - 1) + " flags)", net.kyori.adventure.text.format.NamedTextColor.GRAY));
-            for (Player viewer : viewers) viewer.sendMessage(message);
+            for (Player viewer : viewers) viewer.sendMessage(de.minenight.allinone.MineNightMessages.format(message));
             lastSent.put(entry.getKey(), now);
             iterator.remove();
             budget--;
@@ -223,14 +223,11 @@ public final class StaffToolsModule extends MineNightModule implements Listener 
             var color=e.reliable()>=6?net.kyori.adventure.text.format.NamedTextColor.RED:net.kyori.adventure.text.format.NamedTextColor.YELLOW;
             var lore=new java.util.ArrayList<String>();
             lore.add(e.reliable()>=6?"High priority":"Needs review");
-            lore.add("Suspicion score: "+e.score());
-            lore.add("Distinct flag seconds: "+e.windows());
-            lore.add("Non-experimental flag seconds: "+e.reliable());
+            lore.add("Flags: "+e.windows()+" · Non-experimental: "+e.reliable());
             lore.add("Last flag: "+age(e.last(),now));
-            for(var check:e.checks().stream().limit(3).toList())lore.add(check.engine()+" · "+check.check()+" · VL "+check.peak());
-            lore.add("Click for details");lore.add("Flags are not proof of cheating.");
-            var head=SusMenu.icon(GuiPlayerIcons.material(viewer),target.getName(),color,lore);
-            GuiPlayerIcons.applyProfile(head,target);
+            for(var check:e.checks().stream().limit(2).toList())lore.add(check.engine()+" · "+check.check()+" · VL "+check.peak());
+            lore.add("Click to review");
+            var head=SusMenu.icon(org.bukkit.Material.NAME_TAG,target.getName(),color,lore);
             menu.put(i-page*45,head,p->openSusDetail(p,e.player(),page,0));
         }
         if(list.isEmpty())menu.put(22,susIcon(org.bukkit.Material.LIME_STAINED_GLASS_PANE,"No suspects",net.kyori.adventure.text.format.NamedTextColor.GREEN,"No online players meet the recent flag criteria."),null);

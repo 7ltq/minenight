@@ -254,7 +254,7 @@ public final class KitModule extends MineNightModule implements Listener {
         if (de.minenight.tiertest.TierTestModule.locked(player)&&!de.minenight.tiertest.TierTestModule.editingKit(player)) return;
         String path = kitPath(owner, number);
         if (!kitExists(owner, number)) {
-            player.sendMessage(PREFIX + "Kit " + number + " is empty. Right-click the chest in /kit to save one.");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Kit " + number + " is empty. Right-click the chest in /kit to save one."));
             return;
         }
         PlayerInventory inv = player.getInventory();
@@ -280,7 +280,7 @@ public final class KitModule extends MineNightModule implements Listener {
                 getLogger().warning("Invalid kit load sound configured: " + soundName);
             }
         }
-        player.sendMessage(PREFIX + "Loaded kit " + number + ".");
+        player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Loaded kit " + number + "."));
     }
 
     private ItemStack icon(Material type, String title, String... description) {
@@ -438,18 +438,18 @@ public final class KitModule extends MineNightModule implements Listener {
                 total++;
             }
         }
-        player.sendMessage(PREFIX + "Repaired " + total + " item(s).");
+        player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Repaired " + total + " item(s)."));
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Players only.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Players only."));
             return true;
         }
         if (de.minenight.tiertest.TierTestModule.locked(player)) {
             if (command.getName().equalsIgnoreCase("regear") && core().module("tiertest") instanceof de.minenight.tiertest.TierTestModule tier) return tier.regear(player);
             String requested=command.getName().toLowerCase(java.util.Locale.ROOT);
-            if(!de.minenight.tiertest.TierTestModule.editingKit(player)||!(Set.of("kit","kitroom","copy","copykit").contains(requested)||requested.matches("k[1-9]"))){player.sendMessage("§cKits are locked during a tier test."); return true;}
+            if(!de.minenight.tiertest.TierTestModule.editingKit(player)||!(Set.of("kit","kitroom","copy","copykit").contains(requested)||requested.matches("k[1-9]"))){player.sendMessage(de.minenight.allinone.MineNightMessages.format("§cKits are locked during a tier test.")); return true;}
         }
         String name = command.getName().toLowerCase();
         if (name.matches("k[1-9]")) {
@@ -466,38 +466,38 @@ public final class KitModule extends MineNightModule implements Listener {
                 String number;
                 if (name.equals("copy")) {
                     if (args.length != 3 || !args[0].equalsIgnoreCase("kit")) {
-                        player.sendMessage(PREFIX + "Usage: /copy kit <player> <1-9>");
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Usage: /copy kit <player> <1-9>"));
                         break;
                     }
                     target = args[1];
                     number = args[2];
                 } else {
                     if (args.length != 2) {
-                        player.sendMessage(PREFIX + "Usage: /copykit <player> <1-9>");
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Usage: /copykit <player> <1-9>"));
                         break;
                     }
                     target = args[0];
                     number = args[1];
                 }
                 if (!number.matches("[1-9]")) {
-                    player.sendMessage(PREFIX + "Kit number must be 1-9.");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Kit number must be 1-9."));
                     break;
                 }
                 @SuppressWarnings("deprecation") org.bukkit.OfflinePlayer other = Bukkit.getOfflinePlayer(target);
                 if (!other.hasPlayedBefore() && !other.isOnline()) {
-                    player.sendMessage(PREFIX + "Unknown player.");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Unknown player."));
                     break;
                 }
                 loadKit(player, other.getUniqueId(), Integer.parseInt(number));
             }
             case "regear" -> {
+                if(player.getInventory().firstEmpty()<0){player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX+"Free an inventory slot first."));break;}
                 player.getInventory().addItem(regearBox());
-                player.sendMessage(PREFIX + "Regear shulker added. You can place it after 10 seconds without taking damage.");
             }
             case "kitroom" -> openRoom(player, 1, false);
             case "staffkitroom" -> {
                 if (!player.hasPermission("minenight.kits.staff")) {
-                    player.sendMessage(PREFIX + "No permission.");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "No permission."));
                     break;
                 }
                 openRoom(player, 1, true);
@@ -530,7 +530,7 @@ public final class KitModule extends MineNightModule implements Listener {
         long delayMillis = getConfig().getLong("regear.combat-delay-seconds", 10) * 1000L;
         if (elapsed < delayMillis) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(PREFIX + "Wait " + ((delayMillis - elapsed + 999) / 1000) + " seconds after taking damage.");
+            event.getPlayer().sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Wait " + ((delayMillis - elapsed + 999) / 1000) + " seconds after taking damage."));
             return;
         }
         Bukkit.getScheduler().runTask(core(), () -> {
@@ -600,7 +600,7 @@ public final class KitModule extends MineNightModule implements Listener {
         if (de.minenight.tiertest.TierTestModule.locked(player)) return;
         String path = kitPath(player.getUniqueId(), kit);
         if (!kitExists(player.getUniqueId(), kit)) {
-            player.sendMessage(PREFIX + "Save kit " + kit + " first.");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Save kit " + kit + " first."));
             return;
         }
         refillFromSnapshot(player, readItems(playerData.getList(path + ".storage", List.of()), 36), playerData.getItemStack(path + ".offhand"), List.of());
@@ -688,7 +688,6 @@ public final class KitModule extends MineNightModule implements Listener {
         inv.setStorageContents(storage);
         inv.setItemInOffHand(newOffhand==null?new ItemStack(Material.AIR):newOffhand);
         player.updateInventory();
-        player.sendMessage(PREFIX+(changed==0?"No eligible kit slots needed restocking.":"§aRegeared "+changed+" kit slot(s)."));
     }
     private void refillFromSnapshot(Player player, ItemStack[] desiredStorage, ItemStack desiredOffhand, List<ItemStack> external) {
         PlayerInventory inv = player.getInventory();
@@ -761,9 +760,7 @@ public final class KitModule extends MineNightModule implements Listener {
         inv.setStorageContents(storage);
         inv.setItemInOffHand(offhand[0] == null ? new ItemStack(Material.AIR) : offhand[0]);
         player.updateInventory();
-        player.sendMessage(PREFIX + "Regeared " + created + " item(s) into saved slots" +
-                (moved > 0 ? ", moved " + moved + " item(s)" : "") +
-                (blocked > 0 ? ". " + blocked + " saved slots are occupied." : "."));
+
     }
 
     @EventHandler public void onInventoryClick(InventoryClickEvent event) {
@@ -826,7 +823,7 @@ public final class KitModule extends MineNightModule implements Listener {
                     recordKit(player, screen.kit);
                     activeKits.put(player.getUniqueId(), screen.kit);
                     player.playSound(player.getLocation(), Sound.BLOCK_CHEST_CLOSE, 1f, 1.2f);
-                    player.sendMessage(PREFIX + "Saved inventory to Kit " + screen.kit + ".");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Saved inventory to Kit " + screen.kit + "."));
                     openPreview(player, screen.kit);
                 } else if (slot == 45) {
                     openMain(player);
@@ -854,7 +851,7 @@ public final class KitModule extends MineNightModule implements Listener {
                             if (replaced != null && !replaced.getType().isAir()) {
                                 int freeSlot = inventory.firstEmpty();
                                 if (freeSlot == -1) {
-                                    player.sendMessage(PREFIX + "Not enough inventory space to move the existing hotbar item.");
+                                    player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Not enough inventory space to move the existing hotbar item."));
                                     return;
                                 }
                                 inventory.setItem(freeSlot, replaced.clone());
@@ -865,7 +862,7 @@ public final class KitModule extends MineNightModule implements Listener {
                         }
                         if (event.getClick() == ClickType.LEFT || event.getClick() == ClickType.RIGHT) {
                             Map<Integer, ItemStack> extra = player.getInventory().addItem(current.clone());
-                            if (!extra.isEmpty()) player.sendMessage(PREFIX + "Not enough inventory space.");
+                            if (!extra.isEmpty()) player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Not enough inventory space."));
                         }
                         return;
                     }
@@ -874,7 +871,7 @@ public final class KitModule extends MineNightModule implements Listener {
                         openRoom(player, screen.page - 1, false);
                     } else if (slot == 49) {
                         refillRoom(top, screen.page);
-                        player.sendMessage(PREFIX + "Kitroom refilled.");
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Kitroom refilled."));
                     } else if (slot == 50) {
                         player.closeInventory();
                     } else if (slot == 53 && screen.page < 3) {
@@ -900,7 +897,7 @@ public final class KitModule extends MineNightModule implements Listener {
                 } else if (slot == 49) {
                     saveStaffRoomPage(screen.page, top);
                     refillRoom(top, screen.page);
-                    player.sendMessage(PREFIX + "Saved and refilled kitroom page " + screen.page + ".");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Saved and refilled kitroom page " + screen.page + "."));
                 } else if (slot == 50) {
                     saveStaffRoomPage(screen.page, top);
                     player.closeInventory();

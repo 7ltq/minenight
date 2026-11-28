@@ -142,7 +142,7 @@ public final class MineNightPracticeSpawn extends de.minenight.allinone.MineNigh
     @Override public boolean onCommand(CommandSender sender, Command command, String alias, String[] args) {
         if (command.getName().equalsIgnoreCase("prac")) {
             if (!sender.hasPermission("minenightspawn.admin")) { tell(sender,"no-permission"); return true; }
-            if (!(sender instanceof Player player)) { sender.sendMessage("Player only."); return true; }
+            if (!(sender instanceof Player player)) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Player only.")); return true; }
             if (args.length != 3 || !args[0].equalsIgnoreCase("spawn") || !args[1].equalsIgnoreCase("set") || !args[2].equalsIgnoreCase("here")) { tell(sender,"usage"); return true; }
             Location loc = player.getLocation();
             getConfig().set("spawn.world",loc.getWorld().getName());
@@ -150,8 +150,8 @@ public final class MineNightPracticeSpawn extends de.minenight.allinone.MineNigh
             getConfig().set("spawn.yaw",loc.getYaw()); getConfig().set("spawn.pitch",loc.getPitch());
             saveConfig(); tell(player,"set"); return true;
         }
-        if (!(sender instanceof Player player)) { sender.sendMessage("Player only."); return true; }
-        if (de.minenight.tiertest.TierTestModule.locked(player)) { player.sendMessage("§cYou are in a tier test."); return true; }
+        if (!(sender instanceof Player player)) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Player only.")); return true; }
+        if (de.minenight.tiertest.TierTestModule.locked(player)) { player.sendMessage(de.minenight.allinone.MineNightMessages.format("§cYou are in a tier test.")); return true; }
         if (!player.hasPermission("minenightspawn.use")) { tell(player,"no-permission"); return true; }
         if (!getConfig().getBoolean("settings.spawn-command-allowed-during-combat",false) && player.getScoreboardTags().contains("minenight_rtpq_duel")) { tell(player,"combat"); return true; }
         sendSpawn(player); return true;
@@ -171,6 +171,6 @@ public final class MineNightPracticeSpawn extends de.minenight.allinone.MineNigh
         if (location != null) event.setRespawnLocation(location);
     }
     private void tell(CommandSender sender,String key) {
-        sender.sendMessage(mini.deserialize(getConfig().getString("messages.prefix", "") + getConfig().getString("messages."+key,"<#6685E8>"+key)));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mini.deserialize(getConfig().getString("messages."+key,"<#6685E8>"+key))));
     }
 }

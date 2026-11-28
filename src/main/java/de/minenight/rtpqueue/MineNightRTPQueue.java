@@ -89,7 +89,7 @@ public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModu
         if (!(sender instanceof Player player)) { say(sender,"player-only"); return true; }
         if (!player.hasPermission("minenightrtpq.use")) { say(player,"no-permission"); return true; }
         UUID id = player.getUniqueId();
-        if (de.minenight.tiertest.TierTestModule.locked(player)) { player.sendMessage("§cYou are in a tier test."); return true; }
+        if (de.minenight.tiertest.TierTestModule.locked(player)) { player.sendMessage(de.minenight.allinone.MineNightMessages.format("§cYou are in a tier test.")); return true; }
         if (opponent.containsKey(id)) { say(player,"matched","{opponent}",name(opponent.get(id))); return true; }
         if (preparing.contains(id)) { say(player,"preparing"); return true; }
         if (waiting.remove(id)) { say(player,"left"); return true; }
@@ -257,8 +257,8 @@ public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModu
         }
     }
     private void say(CommandSender sender,String key,String... substitutions) {
-        String value=getConfig().getString("messages.prefix","")+getConfig().getString("messages."+key,"<#6685E8>"+key);
+        String value=getConfig().getString("messages."+key,"<#6685E8>"+key);
         for (int i=0;i+1<substitutions.length;i+=2) value=value.replace(substitutions[i],substitutions[i+1]);
-        sender.sendMessage(mini.deserialize(value));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mini.deserialize(value)));
     }
 }
