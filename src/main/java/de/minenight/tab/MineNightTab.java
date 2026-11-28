@@ -28,7 +28,6 @@ import java.util.UUID;
 
 public final class MineNightTab extends de.minenight.allinone.MineNightModule implements Listener {
     private final TabPadding padding = new TabPadding();
-    private final TextTabLayout textLayout=new TextTabLayout();
     private final java.util.Set<UUID> hiddenIp = new java.util.HashSet<>();
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
     private final Map<UUID, TabState> sentTab = new HashMap<>();
@@ -43,6 +42,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        removeObsoleteTabMode();
         loadIpPreferences();
         var ip = getCommand("ip");
         if (ip != null) {
@@ -58,7 +58,6 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     @Override
     public void onDisable() {
         padding.close();
-        textLayout.close();
         if (task != null) task.cancel();
         if (actionbarTask != null) actionbarTask.cancel();
         sentTab.clear();
@@ -77,7 +76,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         task = Bukkit.getScheduler().runTaskTimer(core(), () -> {
             refreshMotd();
             boolean enabled = getConfig().getBoolean("settings.tab-enabled", true);
-            if(!enabled){padding.close();textLayout.close();return;}
+            if(!enabled){padding.close();return;}
             refreshPlayers();
         }, 1L, interval);
     }
@@ -92,6 +91,13 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
                 if (!hiddenIp.contains(player.getUniqueId())) player.sendActionBar(message);
             }
         }, 20L, interval);
+    }
+
+    private void removeObsoleteTabMode(){
+        if(getConfig().contains("settings.headless-tab",true)){
+            getConfig().set("settings.headless-tab",null);
+            saveConfig();
+        }
     }
 
     private void loadIpPreferences() {
@@ -134,22 +140,19 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     }
     private void refreshPlayers(){
         List<Player> ordered=updateOrder();
-        boolean headless=getConfig().getBoolean("settings.headless-tab",true);
         boolean fixed=getConfig().getBoolean("settings.fixed-tab-size",true);
-        if(headless)padding.close();else textLayout.close();
         for(Player player:ordered)updateName(player);
         for(Player player:ordered){
-            updatePlayer(player,headless?textLayout.render(player,ordered,sentNames,fixed):null);
-            if(!headless)padding.update(player,fixed);
+            updatePlayer(player);
+            padding.update(player,fixed);
         }
     }
 
-    private void updatePlayer(Player player,Component grid) {
+    private void updatePlayer(Player player) {
         List<String> header = getConfig().getStringList("tab.header");
         List<String> footer = getConfig().getStringList("tab.footer");
         UUID id = player.getUniqueId();
         Component heading=formatLines(header,player);
-        if(grid!=null)heading=heading.append(Component.newline()).append(Component.newline()).append(grid);
         TabState next = new TabState(heading, formatLines(footer, player));
         if (!next.equals(sentTab.get(id))) {
             player.sendPlayerListHeaderAndFooter(next.header(), next.footer());
@@ -294,7 +297,6 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         padding.forget(event.getPlayer());
-        textLayout.forget(event.getPlayer());
         sentTab.remove(id);
         sentNames.remove(id);
     }
@@ -340,6 +342,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
                 return true;
             }
             reloadConfig();
+            removeObsoleteTabMode();
             loadIpPreferences();
             startUpdates();
             startActionbar();
