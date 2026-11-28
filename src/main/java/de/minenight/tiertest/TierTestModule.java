@@ -1109,13 +1109,13 @@ public final class TierTestModule extends MineNightModule implements Listener {
         for(ItemStack item:p.getInventory().getContents())if(validRegearItem(item,m,id)){say(p,"You already have a Regear Shulker.");return true;}
         if(validRegearItem(p.getItemOnCursor(),m,id)||m.regearBoxes.containsValue(id)||m.regearMenus.contains(id)){say(p,"You already have a pending regear.");return true;}
         if(p.getInventory().firstEmpty()<0){say(p,"§cFree an inventory slot first.");return true;}
-        ItemStack item=icon(Material.PURPLE_SHULKER_BOX,"§bRegear Shulker","Place and open to restock your tier kit.","Single-use");
+        ItemStack item=icon(Material.PURPLE_SHULKER_BOX,"§bRegear Shulker","Wait "+setting("regear.damage-cooldown-seconds",5,5,300)+" seconds after taking damage.","Place and open to restock your tier kit.","Single-use");
         ItemMeta meta=item.getItemMeta();
         meta.getPersistentDataContainer().set(regearKey,org.bukkit.persistence.PersistentDataType.STRING,regearToken(m,id));
         item.setItemMeta(meta);
         p.getInventory().setItem(p.getInventory().firstEmpty(),item);
         p.updateInventory();
-        say(p,"§aRegear Shulker added. Place and open it.");
+        say(p,"§aRegear Shulker added. You can place it after "+setting("regear.damage-cooldown-seconds",5,5,300)+" seconds without taking damage.");
         return true;
     }
     private boolean regearCooldownReady(Player p,Match m){
@@ -1125,7 +1125,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
     }
     private boolean regearReady(Player p){
         if(!getConfig().getBoolean("settings.regear.allow-while-using-elytra",true)&&p.isGliding()){say(p,"§cYou cannot regear while gliding.");return false;}
-        long wait=((KitModule)core().module("kits")).regearWaitMillis(p,1000L*setting("regear.damage-cooldown-seconds",5,0,300));
+        long wait=((KitModule)core().module("kits")).regearWaitMillis(p,1000L*setting("regear.damage-cooldown-seconds",5,5,300));
         if(wait<=0)return true;
         say(p,"§cWait "+((wait+999)/1000)+" seconds after taking damage.");return false;
     }
@@ -1216,13 +1216,15 @@ public final class TierTestModule extends MineNightModule implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void place(BlockPlaceEvent event){
         Player p=event.getPlayer();Match m=matches.get(p.getUniqueId());Match region=area(event.getBlockPlaced().getLocation());
         if(frozen(p)||(region!=null&&(region!=m||!m.playing()))){event.setCancelled(true);return;}
+        if(regearItem(event.getItemInHand())){
+            UUID id=p.getUniqueId();
+            if(m==null||!isActive(p)||region!=m||!validRegearItem(event.getItemInHand(),m,id)
+                    ||!regearReady(p)||!regearCooldownReady(p,m)||m.regearBoxes.containsValue(id)||m.regearMenus.contains(id))event.setCancelled(true);
+            return;
+        }
         if(m==null||!m.playing())return;
         if(m.stage!=Stage.ACTIVE||region!=m){event.setCancelled(true);return;}
         Block block=event.getBlockPlaced();boolean shulker=block.getState() instanceof ShulkerBox;
-        if(shulker&&regearItem(event.getItemInHand())){
-            if(!validRegearItem(event.getItemInHand(),m,p.getUniqueId())||!regearReady(p)||!regearCooldownReady(p,m)||m.regearBoxes.containsValue(p.getUniqueId())||m.regearMenus.contains(p.getUniqueId()))event.setCancelled(true);
-            return;
-        }
         if(shulker||block.getType()==Material.ENDER_CHEST){
             if(m.type!=TierKitRules.Type.ABOVE){event.setCancelled(true);return;}
         }else if(block.getState() instanceof org.bukkit.block.Container){event.setCancelled(true);}
