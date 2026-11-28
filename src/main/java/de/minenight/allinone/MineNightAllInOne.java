@@ -46,7 +46,7 @@ public final class MineNightAllInOne extends JavaPlugin {
             getLogger().warning("WorldEdit or FAWE is not installed. Schematic commands are unavailable; other MineNight modules will still start.");
             var schematicCommand = getCommand("mnschematic");
             if (schematicCommand != null) schematicCommand.setExecutor((sender, command, label, args) -> {
-                sender.sendMessage("§cSchematic support requires WorldEdit or FastAsyncWorldEdit.");
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format("§cSchematic support requires WorldEdit or FastAsyncWorldEdit."));
                 return true;
             });
         }
@@ -108,7 +108,7 @@ public final class MineNightAllInOne extends JavaPlugin {
         return new de.minenight.voidworld.MineNightVoid().getDefaultWorldGenerator(worldName, id);
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        sender.sendMessage("Unknown MineNight command configuration.");
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Unknown MineNight command configuration."));
         return true;
     }
 }

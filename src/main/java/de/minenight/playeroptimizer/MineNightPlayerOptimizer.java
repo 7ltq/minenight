@@ -107,18 +107,18 @@ public final class MineNightPlayerOptimizer extends MineNightModule implements L
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("minenight.playeroptimizer.admin")) {
-            sender.sendMessage("You do not have permission to use this command.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("You do not have permission to use this command."));
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
             reloadConfig();
             start();
-            sender.sendMessage("MineNight PlayerOptimizer configuration reloaded.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("MineNight PlayerOptimizer configuration reloaded."));
             return true;
         }
-        sender.sendMessage("MineNight PlayerOptimizer: " + (task != null ? "enabled" : "disabled"));
-        sender.sendMessage(String.format(Locale.ROOT, "Average MSPT: %.2f | Target view distance: %s | Players: %d", lastMspt, activeDistance < 0 ? "default" : activeDistance, Bukkit.getOnlinePlayers().size()));
-        sender.sendMessage("Only chunk view distance is adjusted. Simulation distance, PvP and packets are unchanged.");
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("MineNight PlayerOptimizer: " + (task != null ? "enabled" : "disabled")));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(String.format(Locale.ROOT, "Average MSPT: %.2f | Target view distance: %s | Players: %d", lastMspt, activeDistance < 0 ? "default" : activeDistance, Bukkit.getOnlinePlayers().size())));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Only chunk view distance is adjusted. Simulation distance, PvP and packets are unchanged."));
         return true;
     }
 

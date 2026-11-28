@@ -297,17 +297,17 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equalsIgnoreCase("ip")) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage("Player only.");
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Player only."));
                 return true;
             }
             UUID id = player.getUniqueId();
             if (args.length == 0) {
-                player.sendMessage("IP display: " + (hiddenIp.contains(id) ? "OFF" : "ON"));
-                player.sendMessage(Component.text("Website: ").append(Component.text("https://minenight.de", TextColor.color(0x91B2FF)).clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl("https://minenight.de"))));
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("IP display: " + (hiddenIp.contains(id) ? "OFF" : "ON")));
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Website: ").append(Component.text("https://minenight.de", TextColor.color(0x91B2FF)).clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl("https://minenight.de")))));
                 return true;
             }
             if (args.length != 1 || !(args[0].equalsIgnoreCase("on") || args[0].equalsIgnoreCase("off"))) {
-                player.sendMessage("Usage: /ip <on|off>");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /ip <on|off>"));
                 return true;
             }
             boolean enabled = args[0].equalsIgnoreCase("on");
@@ -317,22 +317,22 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
             saveConfig();
             player.sendActionBar(enabled && getConfig().getBoolean("actionbar.enabled", true)
                     ? parse(getConfig().getString("actionbar.text", "minenight.de")) : Component.empty());
-            player.sendMessage("IP display: " + (enabled ? "ON" : "OFF"));
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("IP display: " + (enabled ? "ON" : "OFF")));
             return true;
         }
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
             if (!sender.hasPermission("minenighttab.admin")) {
-                sender.sendMessage(Component.text("You do not have permission."));
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("You do not have permission.")));
                 return true;
             }
             reloadConfig();
             loadIpPreferences();
             startUpdates();
             startActionbar();
-            sender.sendMessage(Component.text("MineNightTab configuration reloaded."));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("MineNightTab configuration reloaded.")));
             return true;
         }
-        sender.sendMessage(Component.text("Usage: /minenighttab reload"));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Usage: /minenighttab reload")));
         return true;
     }
 }

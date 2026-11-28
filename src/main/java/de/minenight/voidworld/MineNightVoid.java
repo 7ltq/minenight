@@ -41,12 +41,12 @@ public final class MineNightVoid extends de.minenight.allinone.MineNightModule i
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("This command is only available to players.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("This command is only available to players."));
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("set")) {
             if (!player.isOp() && !player.hasPermission("minenightvoid.admin")) {
-                player.sendMessage("You do not have permission.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("You do not have permission."));
                 return true;
             }
             Location location = player.getLocation();
@@ -57,26 +57,26 @@ public final class MineNightVoid extends de.minenight.allinone.MineNightModule i
             getConfig().set("destination.yaw", (double) location.getYaw());
             getConfig().set("destination.pitch", (double) location.getPitch());
             saveConfig();
-            player.sendMessage("Void lobby destination saved in world " + location.getWorld().getName() + ".");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Void lobby destination saved in world " + location.getWorld().getName() + "."));
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
             if (!player.isOp() && !player.hasPermission("minenightvoid.admin")) {
-                player.sendMessage("You do not have permission.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("You do not have permission."));
                 return true;
             }
             reloadConfig();
-            player.sendMessage("Void destination reloaded.");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Void destination reloaded."));
             return true;
         }
         if (args.length > 0 && !args[0].equalsIgnoreCase("status")) {
-            player.sendMessage("Usage: /void [set|status|reload]");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /void [set|status|reload]"));
             return true;
         }
         String worldName = getConfig().getString("destination.world", "minenight_void");
         World world = Bukkit.getWorld(worldName);
         if (world == null) {
-            player.sendMessage("Void world '" + worldName + "' is not loaded. Check plugins/MineNightAllInOne/void/config.yml.");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Void world '" + worldName + "' is not loaded. Check plugins/MineNightAllInOne/void/config.yml."));
             return true;
         }
         Location destination = new Location(world,
@@ -86,7 +86,7 @@ public final class MineNightVoid extends de.minenight.allinone.MineNightModule i
             (float) getConfig().getDouble("destination.yaw", 0.0),
             (float) getConfig().getDouble("destination.pitch", 0.0));
         if (args.length > 0) {
-            player.sendMessage("Void destination: " + world.getName() + " x=" + destination.getBlockX() + " y=" + destination.getBlockY() + " z=" + destination.getBlockZ());
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Void destination: " + world.getName() + " x=" + destination.getBlockX() + " y=" + destination.getBlockY() + " z=" + destination.getBlockZ()));
             return true;
         }
         pending.add(player.getUniqueId());
@@ -95,16 +95,16 @@ public final class MineNightVoid extends de.minenight.allinone.MineNightModule i
                 pending.remove(player.getUniqueId());
                 if (!player.isOnline()) return;
                 if (error != null) {
-                    player.sendMessage("Void teleport failed: " + error.getClass().getSimpleName() + ". Check server console.");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format("Void teleport failed: " + error.getClass().getSimpleName() + ". Check server console."));
                     getLogger().warning("Void teleport failed for " + player.getName() + ": " + error);
                 } else if (!Boolean.TRUE.equals(success)) {
-                    player.sendMessage("Void teleport cancelled by a teleport event. See server console for diagnostics.");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format("Void teleport cancelled by a teleport event. See server console for diagnostics."));
                     getLogger().warning("/void teleport returned false for " + player.getName() + " (destination " + world.getName() + "). Check other plugins handling PlayerTeleportEvent.");
                 } else {
-                    player.sendMessage("Teleported to " + world.getName() + ".");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format("Teleported to " + world.getName() + "."));
                     Bukkit.getScheduler().runTaskLater(core(), () -> {
                         if (player.isOnline() && !player.getWorld().getUID().equals(world.getUID())) {
-                            player.sendMessage("Another plugin moved you out of the Void world after teleportation.");
+                            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Another plugin moved you out of the Void world after teleportation."));
                         }
                     }, 10L);
                 }

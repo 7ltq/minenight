@@ -61,11 +61,11 @@ public final class MineNightSettings extends MineNightModule implements Listener
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("This command is for players only.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("This command is for players only."));
             return true;
         }
         if (args.length != 0) {
-            player.sendMessage(mini.deserialize("<#B7C7E8>Usage: <white>/settings"));
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format(mini.deserialize("<#B7C7E8>Usage: <white>/settings")));
             return true;
         }
         open(player);

@@ -260,22 +260,22 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     }
 
     private void sendDropStatus(CommandSender sender) {
-        sender.sendMessage(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Block drops: "
-            + (blockDropsEnabled ? "<#6685E8>DISABLED" : "<#91B2FF>ENABLED") + "<#B7C7E8>. Suppressed blocks: <white>" + suppressedBlockDrops));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Block drops: "
+            + (blockDropsEnabled ? "<#6685E8>DISABLED" : "<#91B2FF>ENABLED") + "<#B7C7E8>. Suppressed blocks: <white>" + suppressedBlockDrops)));
     }
 
     private boolean runNoBlockDrops(CommandSender sender, String[] args) {
         if (sender instanceof Player player && !player.isOp()) {
-            sender.sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>No permission.")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>No permission."))));
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
             sendDropStatus(sender);
-            sender.sendMessage("Usage: /noblockdrops <on|off|status>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /noblockdrops <on|off|status>"));
             return true;
         }
         if (!args[0].equalsIgnoreCase("on") && !args[0].equalsIgnoreCase("off")) {
-            sender.sendMessage("Usage: /noblockdrops <on|off|status>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /noblockdrops <on|off|status>"));
             return true;
         }
         blockDropsEnabled = args[0].equalsIgnoreCase("on");
@@ -290,30 +290,30 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             return runNoBlockDrops(sender, java.util.Arrays.copyOfRange(args, 2, args.length));
         }
         if (sender instanceof Player player && !player.isOp()) {
-            sender.sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>No permission.")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>No permission."))));
             return true;
         }
-        sender.sendMessage("Usage: /no block drop <on|off|status>");
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /no block drop <on|off|status>"));
         return true;
     }
 
     private void sendMobStatus(CommandSender sender) {
-        sender.sendMessage(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Mob spawning: "
-            + (noMobsEnabled ? "<#6685E8>BLOCKED" : "<#91B2FF>ALLOWED") + "<#B7C7E8>. Blocked so far: <white>" + blockedMobs));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Mob spawning: "
+            + (noMobsEnabled ? "<#6685E8>BLOCKED" : "<#91B2FF>ALLOWED") + "<#B7C7E8>. Blocked so far: <white>" + blockedMobs)));
     }
 
     private boolean runNoMobs(CommandSender sender, String[] args) {
         if (sender instanceof Player player && !player.isOp()) {
-            sender.sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command.")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command."))));
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
             sendMobStatus(sender);
-            sender.sendMessage("Usage: /nomobs <on|off|status>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /nomobs <on|off|status>"));
             return true;
         }
         if (!args[0].equalsIgnoreCase("on") && !args[0].equalsIgnoreCase("off")) {
-            sender.sendMessage("Usage: /nomobs <on|off|status>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /nomobs <on|off|status>"));
             return true;
         }
         noMobsEnabled = args[0].equalsIgnoreCase("on");
@@ -336,7 +336,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         if (!blockPluginCommands || event.getPlayer().isOp()) return;
         if (!isPluginListCommand(event.getMessage())) return;
         event.setCancelled(true);
-        event.getPlayer().sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command.")));
+        event.getPlayer().sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command."))));
     }
 
     @EventHandler
@@ -360,22 +360,22 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
                 reloadConfig();
                 loadOptions();
-                sender.sendMessage(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#B7C7E8>» <#91B2FF>Configuration reloaded."));
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#B7C7E8>» <#91B2FF>Configuration reloaded.")));
                 return true;
             }
             Runtime runtime = Runtime.getRuntime();
             long used = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024);
             long allocated = runtime.totalMemory() / (1024 * 1024);
             long max = runtime.maxMemory() / (1024 * 1024);
-            sender.sendMessage(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight Performance</gradient>"));
-            sender.sendMessage("Memory: " + used + " / " + allocated + " MiB allocated (max " + max + " MiB)");
-            sender.sendMessage("Tracked dropped items: " + trackedItems.size() + " | Removed: " + removedItems);
-            sender.sendMessage("Item lifetime: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn, " + spawnDespawnTicks / 20 + " seconds within " + Math.sqrt(spawnRadiusSquared) + " blocks of /prac spawn" : "disabled"));
-            sender.sendMessage("Mob spawning: " + (noMobsEnabled ? "blocked" : "allowed") + " | Spawns blocked: " + blockedMobs);
-            sender.sendMessage("Block drops: " + (blockDropsEnabled ? "disabled" : "enabled") + " | Suppressed blocks: " + suppressedBlockDrops);
-            sender.sendMessage("Usage: /mnperf [reload|mobs on|mobs off|mobs status|drops on|drops off|drops status]");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight Performance</gradient>")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Memory: " + used + " / " + allocated + " MiB allocated (max " + max + " MiB)"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tracked dropped items: " + trackedItems.size() + " | Removed: " + removedItems));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Item lifetime: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn, " + spawnDespawnTicks / 20 + " seconds within " + Math.sqrt(spawnRadiusSquared) + " blocks of /prac spawn" : "disabled")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Mob spawning: " + (noMobsEnabled ? "blocked" : "allowed") + " | Spawns blocked: " + blockedMobs));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Block drops: " + (blockDropsEnabled ? "disabled" : "enabled") + " | Suppressed blocks: " + suppressedBlockDrops));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf [reload|mobs on|mobs off|mobs status|drops on|drops off|drops status]"));
         } else {
-            sender.sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command.")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command."))));
         }
         return true;
     }

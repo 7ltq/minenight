@@ -76,27 +76,27 @@ final class MineNightVoteListener implements Listener, CommandExecutor {
         } catch (IOException error) {
             plugin.getLogger().warning("Could not save vote counts: " + error.getClass().getSimpleName());
         }
-        Bukkit.broadcast(Component.text("MineNight", NamedTextColor.AQUA)
+        Bukkit.broadcast(de.minenight.allinone.MineNightMessages.format(Component.text("MineNight", NamedTextColor.AQUA)
                 .append(Component.text(" » ", NamedTextColor.GRAY))
                 .append(Component.text(username, NamedTextColor.AQUA))
-                .append(Component.text(" voted for MineNight!", NamedTextColor.WHITE)));
+                .append(Component.text(" voted for MineNight!", NamedTextColor.WHITE))));
     }
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (!sender.hasPermission("minenight.links.use")) {
-            sender.sendMessage(Component.text("You do not have permission.", NamedTextColor.RED));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("You do not have permission.", NamedTextColor.RED)));
             return true;
         }
         String username;
         if (args.length > 0) username = args[0];
         else if (sender instanceof Player player) username = player.getName();
         else {
-            sender.sendMessage("Usage: /votetotal <player>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /votetotal <player>"));
             return true;
         }
         if (!username.matches("[A-Za-z0-9_]{3,16}")) {
-            sender.sendMessage("Invalid player name.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Invalid player name."));
             return true;
         }
         String key = "players." + username.toLowerCase(Locale.ROOT);
@@ -104,11 +104,11 @@ final class MineNightVoteListener implements Listener, CommandExecutor {
         int today = LocalDate.now(ZoneOffset.UTC).toString().equals(data.getString(key + ".date"))
                 ? data.getInt(key + ".today", 0) : 0;
         String displayName = data.getString(key + ".name", username);
-        sender.sendMessage(Component.text("MineNight", NamedTextColor.AQUA)
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("MineNight", NamedTextColor.AQUA)
                 .append(Component.text(" » ", NamedTextColor.GRAY))
                 .append(Component.text(displayName, NamedTextColor.AQUA))
-                .append(Component.text(" has " + total + " confirmed votes (" + today + " today).", NamedTextColor.WHITE)));
-        if (!active) sender.sendMessage(Component.text("Vote listener is inactive. Counts may be outdated.", NamedTextColor.GRAY));
+                .append(Component.text(" has " + total + " confirmed votes (" + today + " today).", NamedTextColor.WHITE))));
+        if (!active) sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Vote listener is inactive. Counts may be outdated.", NamedTextColor.GRAY)));
         return true;
     }
 }

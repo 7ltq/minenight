@@ -109,16 +109,16 @@ public final class RestartModule extends MineNightModule implements Listener {
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("minenight.restart")) {
-            sender.sendMessage("You do not have permission.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("You do not have permission."));
             return true;
         }
         if (stopping) {
-            sender.sendMessage("The server is already shutting down.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("The server is already shutting down."));
             return true;
         }
         if (args.length == 1 && args[0].equalsIgnoreCase("cancel")) {
             if (task == null) {
-                sender.sendMessage("No restart is scheduled.");
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format("No restart is scheduled."));
                 return true;
             }
             clear();
@@ -139,13 +139,13 @@ public final class RestartModule extends MineNightModule implements Listener {
                 };
                 if (factor > 0 && amount > 0 && amount <= 86400L / factor) {
                     start((int) (amount * factor));
-                    sender.sendMessage("Restart scheduled in " + time(duration) + ".");
+                    sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Restart scheduled in " + time(duration) + "."));
                     return true;
                 }
             } catch (NumberFormatException ignored) {
             }
         }
-        sender.sendMessage("Usage: /mnrestart in <amount> <seconds|minutes> | cancel | now");
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnrestart in <amount> <seconds|minutes> | cancel | now"));
         return true;
     }
 
