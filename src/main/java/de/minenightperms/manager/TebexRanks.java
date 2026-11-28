@@ -108,7 +108,7 @@ public final class TebexRanks {
                 }
                 case "expire" -> {
                     if (previous == null || product.lifetime || previous.expires > now) {
-                        sender.sendMessage("No elapsed paid period to expire; paid access is preserved.");
+                        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("No elapsed paid period to expire; paid access is preserved."));
                         return true;
                     }
                     sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Paid period has expired."));
@@ -128,7 +128,7 @@ public final class TebexRanks {
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tebex command rejected: " + ex.getMessage()));
         } catch (Exception ex) {
             plugin.getLogger().severe("Tebex ledger write failed: " + ex.getMessage());
-            sender.sendMessage("Tebex command failed; review logs and resend after repair.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tebex command failed; review logs and resend after repair."));
         }
         return true;
     }
