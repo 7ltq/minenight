@@ -11,7 +11,8 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 public final class MineNightMessages {
     private static final Component PREFIX=MiniMessage.miniMessage().deserialize("<bold><gradient:#4B63C4:#91B2FF>MineNight</gradient></bold> <#8298C4>» </#8298C4>");
-    private static final Pattern OLD=Pattern.compile("(?i)^\\s*(?:\\[MineNight\\]\\s*(?:»\\s*)?|MineNight(?: Votes)?\\s*»\\s*)");
+    private static final Pattern OLD=Pattern.compile("(?i)^(?:\\s*(?:\\[\\s*MineNight(?:\\s+Votes)?\\s*\\]\\s*(?:»\\s*)?|MineNight(?:\\s+Votes)?\\s*»\\s*))+");
+    private static final LegacyComponentSerializer LEGACY=LegacyComponentSerializer.builder().character('§').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
     private MineNightMessages(){}
     public static Component format(String message){return format(LegacyComponentSerializer.legacySection().deserialize(message));}
     public static Component format(Component message){
@@ -19,9 +20,11 @@ public final class MineNightMessages {
         Component body=match.find()?trim(message,new int[]{match.end()}):message;
         return Component.empty().append(PREFIX).append(Component.empty().color(TextColor.color(0xB7C7E8)).append(body));
     }
+    public static String legacy(String message){return LEGACY.serialize(format(message));}
     private static Component trim(Component original,int[] remaining){
+        if(remaining[0]==0)return original;
         Component part=original;
-        if(part instanceof TextComponent text&&remaining[0]>0){
+        if(part instanceof TextComponent text){
             int count=Math.min(remaining[0],text.content().length());
             remaining[0]-=count;part=text.content(text.content().substring(count));
         }

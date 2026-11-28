@@ -19,7 +19,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 public final class StaffToolsModule extends MineNightModule implements Listener {
-    private static final String PREFIX = "§8[§9MineNight§8] §7";
     private record AlertKey(String engine, UUID target, String check) {}
     private record Alert(String engine, UUID target, String check, String message, int vl, boolean eligible) {}
     private record PendingAlert(String message, int count) {}
@@ -76,35 +75,35 @@ public final class StaffToolsModule extends MineNightModule implements Listener 
         }
         switch (command.getName()) {
             case "sus" -> {
-                if(!staff.hasPermission("minenight.staff.mode")){staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX+"No permission."));return true;}
+                if(!staff.hasPermission("minenight.staff.mode")){staff.sendMessage(de.minenight.allinone.MineNightMessages.format("No permission."));return true;}
                 if(args.length==0)openSus(staff,0);
                 else if(args.length==1){
                     Player target=Bukkit.getPlayerExact(args[0]);
-                    if(target==null)staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX+"Player is not online."));
+                    if(target==null)staff.sendMessage(de.minenight.allinone.MineNightMessages.format("Player is not online."));
                     else openSusDetail(staff,target.getUniqueId(),0,0);
-                }else staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX+"Usage: /sus [player]"));
+                }else staff.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /sus [player]"));
             }
             case "staffmode" -> {
                 if (!staff.hasPermission("minenight.staff.mode")) {
                     staffMode.remove(staff.getUniqueId());
-                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "No permission."));
+                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format("No permission."));
                     return true;
                 }
                 if (args.length != 0) {
-                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Usage: /staffmode"));
+                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /staffmode"));
                     return true;
                 }
                 boolean enabled = staffMode.add(staff.getUniqueId());
                 if (!enabled) staffMode.remove(staff.getUniqueId());
-                staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + (enabled ? "Staff mode enabled." : "Staff mode disabled.")));
+                staff.sendMessage(de.minenight.allinone.MineNightMessages.format((enabled ? "Staff mode enabled." : "Staff mode disabled.")));
             }
             case "vanish" -> {
                 if (!staff.hasPermission("minenight.staff.vanish")) {
-                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "No permission."));
+                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format("No permission."));
                     return true;
                 }
                 if (args.length > 0) {
-                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + "Usage: /vanish"));
+                    staff.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /vanish"));
                     return true;
                 }
                 UUID id = staff.getUniqueId();
@@ -124,7 +123,7 @@ public final class StaffToolsModule extends MineNightModule implements Listener 
                     setVanishedVisibility(viewer, staff, nowVanished && !viewer.isOp());
                 }
                 if (!nowVanished) restoreFlight(staff);
-                staff.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX + (nowVanished ? "Vanish enabled. Flight enabled; only operators can see you." : "Vanish disabled.")));
+                staff.sendMessage(de.minenight.allinone.MineNightMessages.format((nowVanished ? "Vanish enabled. Flight enabled; only operators can see you." : "Vanish disabled.")));
             }
             default -> { return false; }
         }

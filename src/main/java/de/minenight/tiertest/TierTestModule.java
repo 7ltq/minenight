@@ -410,11 +410,11 @@ public final class TierTestModule extends MineNightModule implements Listener {
         invites.put(to,invite);a.closeInventory();
         say(a,"Invitation sent to "+b.getName()+".");
         say(b,a.getName()+" invited you to a tier test.");
-        b.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("[Accept]",net.kyori.adventure.text.format.NamedTextColor.GREEN)
+        b.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.empty().append(Component.text("Accept",net.kyori.adventure.text.format.NamedTextColor.GREEN)
                 .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tiertest accept "+a.getName()))
-                .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Accept the invitation")))
-                .append(Component.space())
-                .append(Component.text("[Decline]",net.kyori.adventure.text.format.NamedTextColor.RED)
+                .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Accept the invitation"))))
+                .append(Component.text("  |  ",net.kyori.adventure.text.format.NamedTextColor.GRAY))
+                .append(Component.text("Decline",net.kyori.adventure.text.format.NamedTextColor.RED)
                         .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tiertest decline "+a.getName()))
                         .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Decline the invitation"))))));
         say(b,"You can also use /tiertest accept or /tiertest decline.");
@@ -589,8 +589,8 @@ public final class TierTestModule extends MineNightModule implements Listener {
         UUID id=p.getUniqueId();Match m=matches.get(id);
         if(openingMenus.contains(id)||m==null||!current(m)||m.backedUp||menu.stage==null)return;
         suspendedMenus.put(id,new Resume(m,menu.stage,menu.resume,System.currentTimeMillis()+750));
-        p.sendActionBar(Component.text("Tier test paused · Move or click to continue",LIGHT));
-        p.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("[Continue Tier Test]",LIGHT).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tiertest"))));
+        p.sendActionBar(de.minenight.allinone.MineNightMessages.format(Component.text("Tier test paused · Move or click to continue",LIGHT)));
+        p.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Continue Tier Test",LIGHT).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tiertest"))));
     }
     private boolean scheduleResume(Player p){
         UUID id=p.getUniqueId();Resume saved=suspendedMenus.get(id);

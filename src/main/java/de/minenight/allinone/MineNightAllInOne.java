@@ -74,6 +74,24 @@ public final class MineNightAllInOne extends JavaPlugin {
             var registered = getCommand(name);
             if (registered != null) registered.setTabCompleter(suggestions);
         }
+        configureCommandMessages();
+    }
+    private void configureCommandMessages(){
+        for(String name:getDescription().getCommands().keySet()){
+            var command=getCommand(name);
+            if(command==null)continue;
+            command.setPermissionMessage(MineNightMessages.legacy("You do not have permission."));
+            var executor=command.getExecutor();
+            command.setExecutor((sender,registered,label,args)->{
+                if(!executor.onCommand(sender,registered,label,args)){
+                    String usage=registered.getUsage();
+                    if(usage!=null&&!usage.isBlank())for(String line:usage.replace("<command>",label).split("\\R")){
+                        if(!line.isBlank())sender.sendMessage(MineNightMessages.format(line.startsWith("/")?"Usage: "+line:line));
+                    }
+                }
+                return true;
+            });
+        }
     }
     public void publishMineNightAlert(String engine, java.util.UUID target, String check, String message, int vl, boolean eligible) {
         MineNightModule module = modules.get("stafftools");

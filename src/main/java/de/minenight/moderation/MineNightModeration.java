@@ -206,7 +206,7 @@ public final class MineNightModeration extends MineNightModule implements Listen
     private Component banMessage(Sanction sanction) {
         String discord = getConfig().getString("appeal.discord-url", "https://discord.com/");
         Component message = mm.deserialize("<#6685E8><bold>You have been banned!</bold></#6685E8><newline><#B7C7E8>Reason: <white>" + escape(sanction.reason) + "<newline><#B7C7E8>Remaining: <white>" + remaining(sanction) + "<newline><newline><#B7C7E8>If you want to appeal this ban, create a ticket in our Discord server.<newline>");
-        return message.append(Component.text(discord, NamedTextColor.AQUA).clickEvent(ClickEvent.openUrl(discord)));
+        return de.minenight.allinone.MineNightMessages.format(message.append(Component.text(discord, NamedTextColor.AQUA).clickEvent(ClickEvent.openUrl(discord))));
     }
     private String escape(String input) { return input.replace("<", "\\<").replace(">", "\\>"); }
     private String remaining(Sanction sanction) {
@@ -267,10 +267,10 @@ public final class MineNightModeration extends MineNightModule implements Listen
     private void altLookup(CommandSender sender, String targetName) {
         UUID id = find(targetName);
         if (id == null) {
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX_LOOKUP + "Player not found in server history."));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Player not found in server history."));
             return;
         }
-        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(PREFIX_LOOKUP + "Checking " + names.getOrDefault(id, targetName)));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Checking " + names.getOrDefault(id, targetName)));
         String fingerprint = hashedIps.get(id);
         if (fingerprint == null) {
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("§7No saved IP fingerprint for this player."));
@@ -293,7 +293,6 @@ public final class MineNightModeration extends MineNightModule implements Listen
         sender.sendMessage(de.minenight.allinone.MineNightMessages.format("§eA shared IP alone does not confirm the same person."));
     }
 
-    private static final String PREFIX_LOOKUP = "§8[§9MineNight§8] §7";
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {

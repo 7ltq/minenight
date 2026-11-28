@@ -24,9 +24,10 @@ public class JoinQuitListener implements Listener {
         }
         Player p = event.getPlayer();
         String msg = plugin.getConfig()
-            .getString("join.message", "<#8298C4>[<#91B2FF>+<#8298C4>] <white>{player}")
+            .getString("join.message", "<white>{player} <#B7C7E8>joined the server.")
             .replace("{player}", p.getName());
-        event.joinMessage(MM.deserialize(msg));
+        if(msg.startsWith("<#8298C4>[<#91B2FF>+<#8298C4>] "))msg="<white>"+p.getName()+" <#B7C7E8>joined the server.";
+        event.joinMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize(msg)));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -37,8 +38,9 @@ public class JoinQuitListener implements Listener {
         }
         Player p = event.getPlayer();
         String msg = plugin.getConfig()
-            .getString("quit.message", "<#8298C4>[<#6685E8>-<#8298C4>] <white>{player}")
+            .getString("quit.message", "<white>{player} <#B7C7E8>left the server.")
             .replace("{player}", p.getName());
-        event.quitMessage(MM.deserialize(msg));
+        if(msg.startsWith("<#8298C4>[<#6685E8>-<#8298C4>] "))msg="<white>"+p.getName()+" <#B7C7E8>left the server.";
+        event.quitMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize(msg)));
     }
 }

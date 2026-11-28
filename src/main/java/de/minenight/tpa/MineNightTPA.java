@@ -163,13 +163,13 @@ public final class MineNightTPA extends de.minenight.allinone.MineNightModule im
         requests.put(pair, request);
         send(sender, here ? "sent-here" : "sent", "{player}", receiver.getName());
         send(receiver, here ? "received-here" : "received", "{player}", sender.getName());
-        Component accept = mini.deserialize(getConfig().getString("messages.accept-button", "<#91B2FF><bold>[ACCEPT]</bold></#91B2FF>"))
+        Component accept = mini.deserialize(getConfig().getString("messages.accept-button", "<#91B2FF><bold>ACCEPT</bold></#91B2FF>").replaceAll("(?i)\\[(accept)\\]", "$1"))
                 .clickEvent(ClickEvent.runCommand("/tpaccept " + sender.getName()))
                 .hoverEvent(HoverEvent.showText(mini.deserialize("<#B7C7E8>Click to accept the request")));
-        Component decline = mini.deserialize(getConfig().getString("messages.decline-button", "<#6685E8><bold>[DECLINE]</bold></#6685E8>"))
+        Component decline = mini.deserialize(getConfig().getString("messages.decline-button", "<#6685E8><bold>DECLINE</bold></#6685E8>").replaceAll("(?i)\\[(decline)\\]", "$1"))
                 .clickEvent(ClickEvent.runCommand("/tpadecline " + sender.getName()))
                 .hoverEvent(HoverEvent.showText(mini.deserialize("<#B7C7E8>Click to decline the request")));
-        receiver.sendMessage(de.minenight.allinone.MineNightMessages.format(accept.append(Component.space()).append(decline)));
+        receiver.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.empty().append(accept).append(Component.text("  |  ",net.kyori.adventure.text.format.NamedTextColor.GRAY)).append(decline)));
     }
 
     private void answer(Player receiver, String[] args, boolean accepted) {
@@ -268,7 +268,6 @@ public final class MineNightTPA extends de.minenight.allinone.MineNightModule im
             };
         }
         for (int i = 0; i + 1 < replacements.length; i += 2) value = value.replace(replacements[i], replacements[i + 1]);
-        String prefix = getConfig().getString("messages.prefix", "<gradient:#4B63C4:#91B2FF><bold>MineNight</bold></gradient> <#8298C4>» <reset>");
         target.sendMessage(de.minenight.allinone.MineNightMessages.format(mini.deserialize(value)));
     }
 }
