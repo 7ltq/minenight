@@ -30,6 +30,10 @@ commands:
     description: Request or accept a round rerun.
     usage: /rerun this round
     permission: minenight.tiertest.use
+  sus:
+    description: Review recent suspicious AntiCheat flags.
+    usage: /sus [player]
+    permission: minenight.staff.mode
   staffmode:
     aliases: [sfmode]
     description: Toggle staff alert mode.

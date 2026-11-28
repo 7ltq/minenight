@@ -29,6 +29,11 @@ jobs:
           mkdir -p target/tier-score-test
           javac -d target/tier-score-test src/main/java/de/minenight/tiertest/TierRoundScore.java src/test/java/de/minenight/tiertest/TierRoundScoreTest.java
           java -cp target/tier-score-test de.minenight.tiertest.TierRoundScoreTest
+      - name: Run suspicion history regression checks
+        run: |
+          mkdir -p target/sus-test
+          javac -d target/sus-test src/main/java/de/minenight/allinone/SuspicionHistory.java src/test/java/de/minenight/allinone/SuspicionHistoryTest.java
+          java -cp target/sus-test de.minenight.allinone.SuspicionHistoryTest
       - name: Verify no embedded anti-cheat
         run: |
           python3 -c "import zipfile; z=zipfile.ZipFile('target/MineNightAllInOne.jar'); assert not any(n.startswith(('com/deathmotion/totemguard/', 'ac/grim/grimac/', 'de/minenight/totemmonitor/')) or n.endswith('/AntiCheatModule.class') for n in z.namelist()); assert z.testzip() is None"
