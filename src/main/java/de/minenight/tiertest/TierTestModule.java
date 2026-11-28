@@ -621,7 +621,17 @@ public final class TierTestModule extends MineNightModule implements Listener {
             return;
         }
         Match m=matches.get(p.getUniqueId());
-        if(m==null||!m.backedUp){if(editingKit(p)){if(!((KitModule)core().module("kits")).isTierEditorInventory(p,event.getView().getTopInventory())||event.getSlotType()==InventoryType.SlotType.RESULT)event.setCancelled(true);return;}if(recovery.contains(p.getUniqueId()))event.setCancelled(true);return;}
+        if(m==null||!m.backedUp){
+            if(editingKit(p)){
+                if(!((KitModule)core().module("kits")).isTierEditorInventory(p,event.getView().getTopInventory())||event.getSlotType()==InventoryType.SlotType.RESULT){
+                    event.setCancelled(true);return;
+                }
+                if(!event.isCancelled())discardEditorClick(event);
+                return;
+            }
+            if(recovery.contains(p.getUniqueId()))event.setCancelled(true);
+            return;
+        }
         if(m.stage!=Stage.ACTIVE){event.setCancelled(true);return;}
         Inventory top=event.getView().getTopInventory();
         
@@ -637,6 +647,21 @@ public final class TierTestModule extends MineNightModule implements Listener {
             if((event.getRawSlot()>=0&&event.getRawSlot()<top.getSize()&&!rules(m.type).allowsShulkerItem(event.getCursor()))
                     ||(event.isShiftClick()&&event.getRawSlot()>=top.getSize()&&!rules(m.type).allowsShulkerItem(event.getCurrentItem())))event.setCancelled(true);
         }else event.setCancelled(true);
+    }
+    private void discardEditorClick(InventoryClickEvent event){
+        InventoryAction action=event.getAction();
+        boolean cursor=action==InventoryAction.DROP_ALL_CURSOR||action==InventoryAction.DROP_ONE_CURSOR;
+        boolean slot=action==InventoryAction.DROP_ALL_SLOT||action==InventoryAction.DROP_ONE_SLOT;
+        if(!cursor&&!slot)return;
+        if(slot&&event.getClickedInventory()!=event.getView().getBottomInventory())return;
+        ItemStack item=cursor?event.getCursor():event.getCurrentItem();
+        if(item==null||item.getType().isAir()||item.getAmount()<=0)return;
+        event.setCancelled(true);
+        boolean one=action==InventoryAction.DROP_ONE_CURSOR||action==InventoryAction.DROP_ONE_SLOT;
+        ItemStack remaining=new ItemStack(Material.AIR);
+        if(one&&item.getAmount()>1){remaining=item.clone();remaining.setAmount(item.getAmount()-1);}
+        if(cursor)event.getWhoClicked().setItemOnCursor(remaining);
+        else event.setCurrentItem(remaining);
     }
     @EventHandler(priority=EventPriority.HIGHEST) public void menuDrag(InventoryDragEvent event){
         if(!(event.getWhoClicked() instanceof Player p))return;
@@ -1166,6 +1191,12 @@ public final class TierTestModule extends MineNightModule implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void drop(PlayerDropItemEvent event){
         Player p=event.getPlayer();Match m=matches.get(p.getUniqueId());
+        if(editingKit(p)){
+            Item item=event.getItemDrop();
+            item.setPickupDelay(Integer.MAX_VALUE);
+            item.remove();
+            return;
+        }
         if(locked(p)&&(!isActive(p)||regearItem(event.getItemDrop().getItemStack())||!inside(m,event.getItemDrop().getLocation())))event.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void trackDrop(PlayerDropItemEvent event){
