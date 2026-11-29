@@ -106,7 +106,8 @@ public final class MineNightModeration extends MineNightModule implements Listen
     }
 
     private void configureAutomaticBans(){
-        if(getConfig().contains("anticheat.policy-version",true)&&getConfig().getInt("anticheat.policy-version",0)>=1)return;
+        int version=getConfig().contains("anticheat.policy-version",true)?getConfig().getInt("anticheat.policy-version",0):0;
+        if(version>=2)return;
         if(!getConfig().getBoolean("anticheat.automatic-bans",false)
                 &&getConfig().getStringList("anticheat.allowed-checks").isEmpty()
                 &&(getConfig().getConfigurationSection("anticheat.thresholds")==null
@@ -115,7 +116,18 @@ public final class MineNightModeration extends MineNightModule implements Listen
             getConfig().set("anticheat.allowed-checks",List.of("TotemGuard:AutoTotemA","TotemGuard:InventoryA","TotemGuard:InventoryB"));
             for(String check:List.of("AutoTotemA","InventoryA","InventoryB"))getConfig().set("anticheat.thresholds.TotemGuard."+check,4);
         }
-        getConfig().set("anticheat.policy-version",1);
+        List<String> checks=getConfig().getStringList("anticheat.allowed-checks");
+        if(getConfig().getBoolean("anticheat.automatic-bans",false)&&new java.util.HashSet<>(checks).equals(Set.of("TotemGuard:AutoTotemA","TotemGuard:InventoryA","TotemGuard:InventoryB"))){
+            checks=new ArrayList<>(checks);
+            checks.add("Grim:grim.combat.reach");
+            checks.add("Grim:grim.combat.hitboxes");
+            getConfig().set("anticheat.allowed-checks",checks);
+            getConfig().set("anticheat.thresholds.Grim.grim.combat.reach",10);
+            getConfig().set("anticheat.thresholds.Grim.grim.combat.hitboxes",15);
+            getConfig().set("anticheat.confirmations.Grim.grim.combat.reach",4);
+            getConfig().set("anticheat.confirmations.Grim.grim.combat.hitboxes",5);
+        }
+        getConfig().set("anticheat.policy-version",2);
         saveConfig();
     }
 
@@ -160,7 +172,8 @@ public final class MineNightModeration extends MineNightModule implements Listen
         if (now - previous.last < 1_000_000_000L) return;
         FlagWindow next = new FlagWindow(previous.first, now, previous.count + 1);
         flagWindows.put(key, next);
-        if (vl >= threshold && next.count >= threshold && banDetectedCheating(id, engine, check)) clearAntiCheatFlags(id);
+        int confirmations=Math.max(3,Math.min(100,getConfig().getInt("anticheat.confirmations."+engine+"."+check,threshold)));
+        if (vl >= threshold && next.count >= confirmations && banDetectedCheating(id, engine, check)) clearAntiCheatFlags(id);
     }
 
     public boolean banDetectedCheating(UUID id, String engine, String check) {

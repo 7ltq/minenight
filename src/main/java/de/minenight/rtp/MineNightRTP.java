@@ -339,65 +339,116 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
 
     public boolean isSearching(UUID player) { return inProgress.contains(player); }
 
-    public java.util.concurrent.CompletableFuture<TierPair> findTierPair(String biome, int distance, java.util.function.Predicate<TierPair> available, java.util.function.BooleanSupplier valid) {
-        var result = new java.util.concurrent.CompletableFuture<TierPair>();
-        ConfigurationSection destination = getConfig().getConfigurationSection("destinations." + biome);
-        if (destination == null || !destination.getBoolean("enabled", true)) {
-            result.completeExceptionally(new IllegalStateException("RTP destination disabled"));
-            return result;
+    public java.util.concurrent.CompletableFuture<TierPair> findTierPair(String biome,int distance,int attempts,int maxHeightDifference,java.util.function.Predicate<TierPair> available,java.util.function.BooleanSupplier valid) {
+        var result=new java.util.concurrent.CompletableFuture<TierPair>();
+        ConfigurationSection destination=getConfig().getConfigurationSection("destinations."+biome);
+        if(destination==null||!destination.getBoolean("enabled",true)){
+            result.completeExceptionally(new IllegalStateException("RTP destination disabled"));return result;
         }
-        World world = Bukkit.getWorld(destination.getString("world", ""));
-        if (world == null) world = Bukkit.getWorld(GENERATED_WORLD_NAMES.getOrDefault(biome, ""));
-        if (world == null || world.getEnvironment() != World.Environment.NORMAL) {
-            result.completeExceptionally(new IllegalStateException("RTP world not loaded"));
-            return result;
+        World world=Bukkit.getWorld(destination.getString("world",""));
+        if(world==null)world=Bukkit.getWorld(GENERATED_WORLD_NAMES.getOrDefault(biome,""));
+        if(world==null||world.getEnvironment()!=World.Environment.NORMAL){
+            result.completeExceptionally(new IllegalStateException("RTP world not loaded"));return result;
         }
-        findTierPair(world, destination, Math.max(1, distance), Math.max(1, Math.min(100, getConfig().getInt("teleport.max-attempts", 48))), available, valid, result);
+        var search=new TierSearch(world,destination,Math.max(1,distance),Math.max(1,attempts),Math.max(0,maxHeightDifference),available,valid,result);
+        search.next();
         return result;
     }
 
-    private void findTierPair(World world, ConfigurationSection destination, int distance, int remaining, java.util.function.Predicate<TierPair> available, java.util.function.BooleanSupplier valid, java.util.concurrent.CompletableFuture<TierPair> result) {
-        if (result.isDone()) return;
-        if (!valid.getAsBoolean() || remaining <= 0) {
-            result.completeExceptionally(new IllegalStateException("No safe tier-test location"));
-            return;
+    private final class TierSearch {
+        final World world;
+        final int distance, attempts, heightDifference, min, max, centerX, centerZ;
+        final boolean generate;
+        final java.util.function.Predicate<TierPair> available;
+        final java.util.function.BooleanSupplier valid;
+        final java.util.concurrent.CompletableFuture<TierPair> result;
+        int tried, border, chunks, unsafe, occupied;
+        TierSearch(World world,ConfigurationSection destination,int distance,int attempts,int heightDifference,
+                   java.util.function.Predicate<TierPair> available,java.util.function.BooleanSupplier valid,
+                   java.util.concurrent.CompletableFuture<TierPair> result){
+            this.world=world;this.distance=distance;this.attempts=attempts;this.heightDifference=heightDifference;
+            this.available=available;this.valid=valid;this.result=result;
+            min=Math.max(0,destination.getInt("min-radius",getConfig().getInt("teleport.min-radius",500)));
+            max=Math.max(min+1,destination.getInt("max-radius",getConfig().getInt("teleport.max-radius",5000)));
+            centerX=destination.getInt("center-x",world.getSpawnLocation().getBlockX());
+            centerZ=destination.getInt("center-z",world.getSpawnLocation().getBlockZ());
+            generate=getConfig().getBoolean("teleport.generate-chunks",true);
         }
-        int min = Math.max(0, destination.getInt("min-radius", getConfig().getInt("teleport.min-radius", 500)));
-        int max = Math.max(min + 1, destination.getInt("max-radius", getConfig().getInt("teleport.max-radius", 5000)));
-        var random = ThreadLocalRandom.current();
-        double theta = random.nextDouble(Math.PI * 2);
-        double radius = Math.sqrt(random.nextDouble((double) min * min, (double) max * max));
-        int x = destination.getInt("center-x", world.getSpawnLocation().getBlockX()) + (int) Math.round(radius * Math.cos(theta));
-        int z = destination.getInt("center-z", world.getSpawnLocation().getBlockZ()) + (int) Math.round(radius * Math.sin(theta));
-        boolean east = random.nextBoolean();
-        int bx = x + (east ? distance : 0), bz = z + (east ? 0 : distance);
-        boolean generate = getConfig().getBoolean("teleport.generate-chunks", true);
-        try {
-            var a = world.getChunkAtAsync(x >> 4, z >> 4, generate);
-            var b = world.getChunkAtAsync(bx >> 4, bz >> 4, generate);
-            java.util.concurrent.CompletableFuture.allOf(a, b).whenComplete((ignored, error) -> {
-                if (!core().isEnabled()) return;
-                Bukkit.getScheduler().runTask(core(), () -> {
-                    if (result.isDone() || !valid.getAsBoolean()) { result.cancel(false); return; }
-                    try {
-                    if (error == null && a.getNow(null) != null && b.getNow(null) != null && world.isChunkLoaded(x >> 4, z >> 4) && world.isChunkLoaded(bx >> 4, bz >> 4)) {
-                        Location first = new Location(world, x + .5, world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1, z + .5);
-                        Location second = new Location(world, bx + .5, world.getHighestBlockYAt(bx, bz, HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1, bz + .5);
-                        if (Math.abs(first.getY() - second.getY()) <= 3 && isSafe(first) && isSafe(second)
-                                && first.getBlock().getType().isAir() && second.getBlock().getType().isAir()
-                                && first.getBlock().getRelative(0,1,0).getType().isAir() && second.getBlock().getRelative(0,1,0).getType().isAir()
-                                && first.getBlock().getBiome().equals(second.getBlock().getBiome())) {
-                            first.setDirection(second.toVector().subtract(first.toVector()));
-                            second.setDirection(first.toVector().subtract(second.toVector()));
-                            TierPair pair = new TierPair(first, second);
-                            if (available.test(pair)) { result.complete(pair); return; }
-                        }
-                    }
-                    findTierPair(world, destination, distance, remaining - 1, available, valid, result);
-                    } catch (RuntimeException failure) { result.completeExceptionally(failure); }
+        boolean running(){
+            if(result.isDone())return false;
+            if(!core().isEnabled()||!valid.getAsBoolean()){result.cancel(false);return false;}
+            return true;
+        }
+        boolean within(int x,int z){
+            return world.getWorldBorder().isInside(new Location(world,x+.5,world.getSeaLevel(),z+.5));
+        }
+        void next(){
+            if(!running())return;
+            if(tried++>=attempts){
+                result.completeExceptionally(new IllegalStateException("No safe tier-test location after "+attempts+" centers (border="+border+", chunks="+chunks+", terrain="+unsafe+", occupied="+occupied+")"));
+                return;
+            }
+            var random=ThreadLocalRandom.current();
+            double angle=random.nextDouble(Math.PI*2),r=Math.sqrt(random.nextDouble((double)min*min,(double)max*max));
+            int x=centerX+(int)Math.round(r*Math.cos(angle)),z=centerZ+(int)Math.round(r*Math.sin(angle));
+            if(!within(x,z)){border++;retry();return;}
+            int[][] offsets={{distance,0},{-distance,0},{0,distance},{0,-distance}};
+            var candidates=new java.util.ArrayList<int[]>();
+            var loads=new java.util.LinkedHashMap<Long,java.util.concurrent.CompletableFuture<org.bukkit.Chunk>>();
+            try{
+                load(loads,x,z);
+                for(int[] offset:offsets){
+                    int bx=x+offset[0],bz=z+offset[1];
+                    if(!within(bx,bz)){border++;continue;}
+                    candidates.add(new int[]{bx,bz});load(loads,bx,bz);
+                }
+                java.util.concurrent.CompletableFuture.allOf(loads.values().toArray(java.util.concurrent.CompletableFuture[]::new)).whenComplete((ignored,error)->{
+                    if(!core().isEnabled()){result.cancel(false);return;}
+                    Runnable inspect=()->inspect(x,z,candidates,loads);
+                    if(Bukkit.isPrimaryThread())inspect.run();else Bukkit.getScheduler().runTask(core(),inspect);
                 });
-            });
-        } catch (RuntimeException error) { result.completeExceptionally(error); }
+            }catch(RuntimeException error){chunks++;retry();}
+        }
+        void load(java.util.Map<Long,java.util.concurrent.CompletableFuture<org.bukkit.Chunk>> loads,int x,int z){
+            int cx=x>>4,cz=z>>4;
+            loads.computeIfAbsent(key(cx,cz),unused->world.getChunkAtAsync(cx,cz,generate));
+        }
+        long key(int x,int z){return ((long)x<<32)|(z&0xffffffffL);}
+        boolean loaded(java.util.Map<Long,java.util.concurrent.CompletableFuture<org.bukkit.Chunk>> loads,int x,int z){
+            var future=loads.get(key(x>>4,z>>4));
+            return future!=null&&future.isDone()&&!future.isCompletedExceptionally()&&!future.isCancelled()
+                &&future.getNow(null)!=null&&world.isChunkLoaded(x>>4,z>>4);
+        }
+        Location surface(int x,int z){
+            int y=world.getHighestBlockYAt(x,z,HeightMap.MOTION_BLOCKING_NO_LEAVES)+1;
+            Location location=new Location(world,x+.5,y,z+.5);
+            if(isSafe(location)&&!location.getBlock().isLiquid()&&!location.getBlock().getRelative(0,1,0).isLiquid())return location;
+            return null;
+        }
+        void inspect(int x,int z,java.util.List<int[]> candidates,java.util.Map<Long,java.util.concurrent.CompletableFuture<org.bukkit.Chunk>> loads){
+            if(!running())return;
+            try{
+                if(!loaded(loads,x,z)){chunks++;retry();return;}
+                Location first=surface(x,z);
+                if(first==null){unsafe++;retry();return;}
+                java.util.Collections.shuffle(candidates);
+                for(int[] point:candidates){
+                    if(!loaded(loads,point[0],point[1])){chunks++;continue;}
+                    Location second=surface(point[0],point[1]);
+                    if(second==null||Math.abs(first.getY()-second.getY())>heightDifference){unsafe++;continue;}
+                    Location a=first.clone();
+                    a.setDirection(second.toVector().subtract(a.toVector()));
+                    second.setDirection(a.toVector().subtract(second.toVector()));
+                    TierPair pair=new TierPair(a,second);
+                    if(available.test(pair)){result.complete(pair);return;}
+                    occupied++;
+                }
+                retry();
+            }catch(RuntimeException error){chunks++;retry();}
+        }
+        void retry(){
+            if(running())Bukkit.getScheduler().runTask(core(),this::next);
+        }
     }
 
     private boolean isSafe(Location loc) {

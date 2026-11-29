@@ -754,7 +754,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
             if(p.isDead()){p.spigot().respawn();Bukkit.getScheduler().runTaskLater(core(),()->{if(current(m)&&m.epoch==epoch)startRound(m);},3);return;}
         }
         if(!(core().module("rtp") instanceof MineNightRTP rtp)){finish(m,null,"RTP module unavailable.");return;}
-        rtp.findTierPair(m.biome,setting("spawn-distance",15,1,64),pair->free(m,pair),()->current(m)&&m.epoch==epoch).whenComplete((pair,error)->{
+        rtp.findTierPair(m.biome,setting("spawn-distance",15,1,64),setting("arena-search-attempts",120,24,400),setting("arena-max-height-difference",5,0,12),pair->free(m,pair),()->current(m)&&m.epoch==epoch&&m.stage==Stage.SEARCHING).whenComplete((pair,error)->{
             if(!current(m)||m.epoch!=epoch)return;
             if(error!=null||pair==null){failMatch(m,"arena search in "+m.biome,error==null?new IllegalStateException("No safe location found"):error);return;}
             String step="teleport to arena";
@@ -783,7 +783,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
                 m.stage=Stage.COUNTDOWN;countdown(m,epoch,setting("countdown-seconds",3,0,10));
             }catch(Exception failure){failMatch(m,step,failure);}
         });
-        Bukkit.getScheduler().runTaskLater(core(),()->{if(current(m)&&m.epoch==epoch&&m.stage==Stage.SEARCHING)finish(m,null,"Arena search timed out.");},20L*30);
+        Bukkit.getScheduler().runTaskLater(core(),()->{if(current(m)&&m.epoch==epoch&&m.stage==Stage.SEARCHING)finish(m,null,"Arena search timed out.");},20L*setting("arena-search-timeout-seconds",90,30,180));
     }
     private void countdown(Match m,long epoch,int seconds){
         if(!current(m)||m.epoch!=epoch||m.stage!=Stage.COUNTDOWN)return;

@@ -47,14 +47,27 @@ reasons:
     mute-duration: 1d
 
 anticheat:
-  policy-version: 1
+  policy-version: 2
   automatic-bans: true
   allowed-checks:
     - TotemGuard:AutoTotemA
     - TotemGuard:InventoryA
     - TotemGuard:InventoryB
+    - Grim:grim.combat.reach
+    - Grim:grim.combat.hitboxes
   thresholds:
     TotemGuard:
       AutoTotemA: 4
       InventoryA: 4
       InventoryB: 4
+    Grim:
+      grim:
+        combat:
+          reach: 10
+          hitboxes: 15
+  confirmations:
+    Grim:
+      grim:
+        combat:
+          reach: 4
+          hitboxes: 5

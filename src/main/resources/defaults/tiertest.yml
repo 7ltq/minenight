@@ -44,6 +44,9 @@ settings:
   spawn-distance: 15
   render-distance: 12
   arena-radius: 150
+  arena-search-attempts: 120
+  arena-max-height-difference: 5
+  arena-search-timeout-seconds: 90
   rerun-seconds: 8
 messages:
   blocked: '§cThat action is unavailable during a tier test.'
