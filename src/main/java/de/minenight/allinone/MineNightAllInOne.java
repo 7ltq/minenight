@@ -68,7 +68,12 @@ public final class MineNightAllInOne extends JavaPlugin {
         MineNightVoteListener voting = new MineNightVoteListener(this);
         voting.register();
         var voteTotalCommand = getCommand("votetotal");
-        if (voteTotalCommand != null) voteTotalCommand.setExecutor(voting);
+        if (voteTotalCommand != null) {
+            voteTotalCommand.setExecutor(voting);
+            voteTotalCommand.setTabCompleter((sender,command,label,args)->args.length==1
+                ? org.bukkit.Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof org.bukkit.entity.Player viewer)||viewer.canSee(player)).map(org.bukkit.entity.Player::getName).toList()
+                : java.util.List.of());
+        }
         MineNightTabCompleter suggestions = new MineNightTabCompleter();
         for (String name : java.util.List.of("tpa", "tpahere", "tpaccept", "tpadecline", "tpauto", "prac", "spawn", "minenighttab", "mnperf", "nomobs", "noblockdrops", "no", "rtpq", "settings", "back", "announcement", "playeroptimizer")) {
             var registered = getCommand(name);
@@ -82,6 +87,7 @@ public final class MineNightAllInOne extends JavaPlugin {
             if(command==null)continue;
             command.setPermissionMessage(MineNightMessages.legacy("You do not have permission."));
             var executor=command.getExecutor();
+            command.setTabCompleter(MineNightCommandSuggestions.preserve(command.getTabCompleter(),executor));
             command.setExecutor((sender,registered,label,args)->{
                 if(!executor.onCommand(sender,registered,label,args)){
                     String usage=registered.getUsage();

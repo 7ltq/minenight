@@ -976,13 +976,15 @@ public final class KitModule extends MineNightModule implements Listener {
     }
 
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if(!sender.hasPermission("minenight.kits.use"))return List.of();
+        if(command.getName().equalsIgnoreCase("kit")&&args.length==1)return List.of("1","2","3","4","5","6","7","8","9");
         if (command.getName().equalsIgnoreCase("copykit")) {
-            if (args.length == 1) return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+            if (args.length == 1) return Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof Player viewer)||viewer.canSee(player)).map(Player::getName).toList();
             if (args.length == 2) return List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
         }
         if (command.getName().equalsIgnoreCase("copy")) {
             if (args.length == 1) return List.of("kit");
-            if (args.length == 2) return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+            if (args.length == 2) return Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof Player viewer)||viewer.canSee(player)).map(Player::getName).toList();
             if (args.length == 3) return List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
         }
         return List.of();
