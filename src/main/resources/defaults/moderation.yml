@@ -47,6 +47,14 @@ reasons:
     mute-duration: 1d
 
 anticheat:
-  automatic-bans: false
-  allowed-checks: []
-  thresholds: {}
+  policy-version: 1
+  automatic-bans: true
+  allowed-checks:
+    - TotemGuard:AutoTotemA
+    - TotemGuard:InventoryA
+    - TotemGuard:InventoryB
+  thresholds:
+    TotemGuard:
+      AutoTotemA: 4
+      InventoryA: 4
+      InventoryB: 4

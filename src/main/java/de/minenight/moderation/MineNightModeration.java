@@ -62,6 +62,7 @@ public final class MineNightModeration extends MineNightModule implements Listen
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        configureAutomaticBans();
         file = new File(getDataFolder(), "punishments.yml");
         YamlConfiguration data = YamlConfiguration.loadConfiguration(file);
         String encoded = data.getString("security.salt", "");
@@ -89,9 +90,10 @@ public final class MineNightModeration extends MineNightModule implements Listen
             } catch (IllegalArgumentException ignored) { }
         }
         for (String name : List.of("ban", "unban", "mute", "unmute", "pardon", "banlist", "kick", "altlookup")) {
-            if (getCommand(name) != null) getCommand(name).setExecutor(this);
+            if (getCommand(name) != null) {getCommand(name).setExecutor(this);getCommand(name).setTabCompleter(this);}
         }
         Bukkit.getPluginManager().registerEvents(this, core());
+        ModerationCommands.register(this);
         if (Bukkit.getPluginManager().isPluginEnabled("voicechat")) {
             try {
                 de.maxhenkel.voicechat.api.BukkitVoicechatService service = Bukkit.getServicesManager().load(de.maxhenkel.voicechat.api.BukkitVoicechatService.class);
@@ -101,6 +103,20 @@ public final class MineNightModeration extends MineNightModule implements Listen
                 }
             } catch (NoClassDefFoundError | Exception error) { getLogger().warning("Voice chat mute integration unavailable: " + error.getMessage()); }
         } else getLogger().info("Simple Voice Chat not detected; text mutes still work.");
+    }
+
+    private void configureAutomaticBans(){
+        if(getConfig().contains("anticheat.policy-version",true)&&getConfig().getInt("anticheat.policy-version",0)>=1)return;
+        if(!getConfig().getBoolean("anticheat.automatic-bans",false)
+                &&getConfig().getStringList("anticheat.allowed-checks").isEmpty()
+                &&(getConfig().getConfigurationSection("anticheat.thresholds")==null
+                   ||getConfig().getConfigurationSection("anticheat.thresholds").getKeys(false).isEmpty())){
+            getConfig().set("anticheat.automatic-bans",true);
+            getConfig().set("anticheat.allowed-checks",List.of("TotemGuard:AutoTotemA","TotemGuard:InventoryA","TotemGuard:InventoryB"));
+            for(String check:List.of("AutoTotemA","InventoryA","InventoryB"))getConfig().set("anticheat.thresholds.TotemGuard."+check,4);
+        }
+        getConfig().set("anticheat.policy-version",1);
+        saveConfig();
     }
 
     @Override public void onDisable() { enabled = false; save(); }
@@ -131,7 +147,7 @@ public final class MineNightModeration extends MineNightModule implements Listen
         if (!getConfig().getStringList("anticheat.allowed-checks").contains(engine + ":" + check)) return;
         if (Bukkit.getPlayer(id) == null || currentBan(id) != null) return;
         int threshold = Math.max(3, Math.min(100, getConfig().getInt("anticheat.thresholds." + engine + "." + check, 10)));
-        if (vl < threshold) return;
+        if (vl <= 0) return;
         long now = System.nanoTime();
         long window = 120_000_000_000L;
         if (flagWindows.size() >= 4096) {
@@ -144,7 +160,7 @@ public final class MineNightModeration extends MineNightModule implements Listen
         if (now - previous.last < 1_000_000_000L) return;
         FlagWindow next = new FlagWindow(previous.first, now, previous.count + 1);
         flagWindows.put(key, next);
-        if (next.count >= threshold && banDetectedCheating(id, engine, check)) clearAntiCheatFlags(id);
+        if (vl >= threshold && next.count >= threshold && banDetectedCheating(id, engine, check)) clearAntiCheatFlags(id);
     }
 
     public boolean banDetectedCheating(UUID id, String engine, String check) {
@@ -163,6 +179,7 @@ public final class MineNightModeration extends MineNightModule implements Listen
         unbanNotices.remove(id);
         expiredNotices.remove(id);
         save();
+        getLogger().info("Automatic ban: "+target.getName()+" | "+engine+":"+check+" | "+configuredTime);
         target.kick(banMessage(sanction));
         return true;
     }
@@ -394,7 +411,10 @@ public final class MineNightModeration extends MineNightModule implements Listen
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("minenight.moderation.staff")) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("You do not have permission.")); return true; }
-        String cmd = command.getName().toLowerCase(Locale.ROOT);
+        return executeModeration(sender,command.getName().toLowerCase(Locale.ROOT),args);
+    }
+    boolean executeModeration(CommandSender sender,String cmd,String[] args){
+        if (!sender.hasPermission("minenight.moderation.staff")) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("You do not have permission.")); return true; }
         if (cmd.equals("altlookup")) {
             if (args.length != 1) sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /altlookup <player>"));
             else altLookup(sender, args[0]);
@@ -496,10 +516,29 @@ public final class MineNightModeration extends MineNightModule implements Listen
     }
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission("minenight.moderation.staff")) return List.of();
-        if (args.length == 1) return names.values().stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(args[0].toLowerCase(Locale.ROOT))).limit(25).toList();
-        if (args.length == 2 && Set.of("ban", "mute").contains(command.getName())) return getConfig().getConfigurationSection("reasons").getKeys(false).stream().filter(s -> s.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
-        if (args.length == 3 && Set.of("ban", "mute").contains(command.getName())) return List.of("1s", "1m", "1h", "1d", "7d", "14d", "1mo", "1y");
-        if (args.length == 2 && command.getName().equals("unban")) return List.of("second_chance", "false_positive", "appeal_accepted");
-        return List.of();
+        return suggestions(sender,command.getName().toLowerCase(Locale.ROOT),args);
+    }
+    List<String> suggestions(CommandSender sender,String command,String[] args){
+        if(!sender.hasPermission("minenight.moderation.staff")||args.length==0)return List.of();
+        List<String> options=new ArrayList<>();
+        if(args.length==1){
+            if(command.equals("unban"))bans.forEach((id,ban)->{if(ban.active()&&names.containsKey(id))options.add(names.get(id));});
+            else if(command.equals("unmute"))mutes.forEach((id,mute)->{if(mute.active()&&names.containsKey(id))options.add(names.get(id));});
+            else {
+                for(Player player:Bukkit.getOnlinePlayers())options.add(player.getName());
+                options.addAll(names.values());
+            }
+        }else if(args.length==2&&Set.of("ban","mute").contains(command)){
+            var reasons=getConfig().getConfigurationSection("reasons");
+            if(reasons!=null)options.addAll(reasons.getKeys(false));
+        }else if(args.length==3&&Set.of("ban","mute").contains(command)){
+            String reason=args[1].toLowerCase(Locale.ROOT).replace('-','_');
+            String configured=getConfig().getString("reasons."+reason+"."+command+"-duration");
+            if(configured!=null)options.add(configured);
+            options.addAll(List.of("30s","1m","10m","1h","12h","1d","3d","7d","14d","30d","1mo","1y"));
+            if(command.equals("ban"))options.add("permanent");
+        }else if(args.length==2&&command.equals("unban"))options.addAll(List.of("second_chance","false_positive","appeal_accepted"));
+        String prefix=args[args.length-1].toLowerCase(Locale.ROOT);
+        return options.stream().filter(s->s.toLowerCase(Locale.ROOT).startsWith(prefix)).distinct().sorted(String.CASE_INSENSITIVE_ORDER).limit(50).toList();
     }
 }
