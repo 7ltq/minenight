@@ -194,8 +194,8 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         if (perms instanceof de.minenightperms.MineNightPerms mineNightPerms) {
             formattedName = parse(mineNightPerms.getPlayerNameFormat(player.getUniqueId(), escape(player.getName())));
         }
-        // Match the in-world Media nametag exactly: 📹 + player name, no spaces.
-        // The plus is a normal text glyph rather than a stretched/custom icon.
+        
+        
         return Component.text("📹").color(pink)
             .append(Component.text("+").color(cyan))
             .append(formattedName);
