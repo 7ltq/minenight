@@ -305,7 +305,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockItemSpawn(ItemSpawnEvent event) {
         Item item = event.getEntity();
-        if (!blockDropsIn(item.getWorld())) return;
+        if (!blockDropsIn(item.getWorld()) || de.minenight.allinone.DeathDropEffects.isDeathDrop(item)) return;
         org.bukkit.Location location = item.getLocation();
         long now = System.currentTimeMillis();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {

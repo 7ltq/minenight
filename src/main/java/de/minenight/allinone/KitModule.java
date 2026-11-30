@@ -27,9 +27,6 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.Location;
-import org.bukkit.World;
-import org.bukkit.util.Vector;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -60,6 +57,7 @@ public final class KitModule extends MineNightModule implements Listener {
     private YamlConfiguration playerData;
     private YamlConfiguration rooms;
     private Set<Material> regearMaterials;
+    private DeathDropEffects deathDrops;
 
     private static final class Screen implements InventoryHolder {
         final String type;
@@ -78,6 +76,15 @@ public final class KitModule extends MineNightModule implements Listener {
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        if (!getConfig().isSet("death.totem-delay-seconds")) {
+            if (getConfig().getDouble("death.drop-spread-radius", 1.5) == 1.5) {
+                getConfig().set("death.drop-spread-radius", 1.0);
+            }
+            getConfig().set("death.totem-delay-seconds", 3);
+            getConfig().set("death.totem-particles", true);
+            saveConfig();
+        }
+        deathDrops = new DeathDropEffects(core(), getConfig());
         shulkerKey = new NamespacedKey(core(), "regear_box");
         playerFile = new File(getDataFolder(), "players.yml");
         roomsFile = new File(getDataFolder(), "kitrooms.yml");
@@ -110,48 +117,15 @@ public final class KitModule extends MineNightModule implements Listener {
         Bukkit.getPluginManager().registerEvents(this, core());
     }
 
-    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    @Override public void onDisable() {
+        if (deathDrops != null) deathDrops.close();
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
         if (de.minenight.tiertest.TierTestModule.protectedInventory(player)) return;
-        if (getConfig().getBoolean("death.compact-drops", true) && !event.getKeepInventory() && !event.getDrops().isEmpty()) {
-            Location location = player.getLocation().clone();
-            World world = location.getWorld();
-            List<ItemStack> compact = new ArrayList<>();
-            for (ItemStack original : event.getDrops()) {
-                if (original == null || original.getType().isAir() || original.getAmount() <= 0) continue;
-                ItemStack remaining = original.clone();
-                for (ItemStack existing : compact) {
-                    if (!existing.isSimilar(remaining)) continue;
-                    int space = existing.getMaxStackSize() - existing.getAmount();
-                    if (space <= 0) continue;
-                    int moved = Math.min(space, remaining.getAmount());
-                    existing.setAmount(existing.getAmount() + moved);
-                    remaining.setAmount(remaining.getAmount() - moved);
-                    if (remaining.getAmount() == 0) break;
-                }
-                while (remaining.getAmount() > 0) {
-                    int amount = Math.min(remaining.getMaxStackSize(), remaining.getAmount());
-                    ItemStack split = remaining.clone();
-                    split.setAmount(amount);
-                    compact.add(split);
-                    remaining.setAmount(remaining.getAmount() - amount);
-                }
-            }
-            event.getDrops().clear();
-            Bukkit.getScheduler().runTask(core(), () -> {
-                if (world == null) return;
-                double spread = Math.max(0.0, Math.min(3.0, getConfig().getDouble("death.drop-spread-radius", 1.5)));
-                java.util.concurrent.ThreadLocalRandom random = java.util.concurrent.ThreadLocalRandom.current();
-                for (ItemStack stack : compact) {
-                    double offsetX = random.nextDouble(-spread, spread);
-                    double offsetZ = random.nextDouble(-spread, spread);
-                    Location dropLocation = location.clone().add(offsetX, 0.15, offsetZ);
-                    org.bukkit.entity.Item dropped = world.dropItem(dropLocation, stack);
-                    dropped.setVelocity(new Vector(0.0, 0.0, 0.0));
-                }
-            });
-        }
+        deathDrops.handle(event);
         if (getConfig().getBoolean("death.auto-respawn", true)) {
             UUID playerId = player.getUniqueId();
             Bukkit.getScheduler().runTaskLater(core(), () -> {
