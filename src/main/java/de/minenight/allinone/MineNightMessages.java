@@ -20,6 +20,12 @@ public final class MineNightMessages {
         Component body=match.find()?trim(message,new int[]{match.end()}):message;
         return Component.empty().append(PREFIX).append(Component.empty().color(TextColor.color(0xB7C7E8)).append(body));
     }
+    public static Component death(String victim, String killer) {
+        Component body = Component.text(victim, TextColor.color(0xFFFFFF));
+        if (killer == null) return format(body.append(Component.text(" died.")));
+        return format(body.append(Component.text(" was killed by "))
+                .append(Component.text(killer, TextColor.color(0xFFFFFF))).append(Component.text(".")));
+    }
     public static String legacy(String message){return LEGACY.serialize(format(message));}
     private static Component trim(Component original,int[] remaining){
         if(remaining[0]==0)return original;

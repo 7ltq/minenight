@@ -181,6 +181,12 @@ public final class KitModule extends MineNightModule implements Listener {
             int index = pending.items().indexOf(item.getItemStack());
             if (index < 0) continue;
             item.setVelocity(compactDeathVelocity(item.getVelocity()));
+            Bukkit.getScheduler().runTask(core(), () -> {
+                if (!item.isValid() || item.isDead()) return;
+                Vector velocity = item.getVelocity();
+                Vector limited = limitDeathVelocity(velocity);
+                if (!limited.equals(velocity)) item.setVelocity(limited);
+            });
             pending.items().remove(index);
             if (pending.items().isEmpty()) iterator.remove();
             return;
@@ -195,7 +201,14 @@ public final class KitModule extends MineNightModule implements Listener {
     }
 
     static Vector compactDeathVelocity(Vector velocity) {
-        return new Vector(velocity.getX() * 0.75, velocity.getY(), velocity.getZ() * 0.75);
+        return new Vector(velocity.getX() * 0.40, velocity.getY(), velocity.getZ() * 0.40);
+    }
+
+    static Vector limitDeathVelocity(Vector velocity) {
+        double horizontal = Math.hypot(velocity.getX(), velocity.getZ());
+        if (horizontal <= 0.16) return velocity.clone();
+        double factor = 0.16 / horizontal;
+        return new Vector(velocity.getX() * factor, velocity.getY(), velocity.getZ() * factor);
     }
 
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)

@@ -1,6 +1,7 @@
 package de.minenight.utility;
 
 import de.minenight.allinone.MineNightModule;
+import de.minenight.allinone.MineNightMessages;
 import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
@@ -52,6 +53,16 @@ public final class MineNightUtility extends MineNightModule implements Listener 
         getCommand("media").setExecutor(this);
         getCommand("vote").setExecutor(this);
         Bukkit.getPluginManager().registerEvents(this, core());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void formatDeath(PlayerDeathEvent event) {
+        Player victim = event.getEntity();
+        Player killer = victim.getKiller();
+        if (killer == null && event.getDamageSource().getCausingEntity() instanceof Player attacker) killer = attacker;
+        String killerName = killer == null || killer.getUniqueId().equals(victim.getUniqueId()) ? null : killer.getName();
+        event.deathMessage(MineNightMessages.death(victim.getName(), killerName));
+        event.setShowDeathMessages(true);
     }
 
     @EventHandler public void onDeath(PlayerDeathEvent event) {

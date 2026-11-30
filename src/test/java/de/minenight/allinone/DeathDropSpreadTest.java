@@ -7,9 +7,17 @@ public final class DeathDropSpreadTest {
     public static void main(String[] args) {
         Vector original = new Vector(0.2, 0.25, -0.3);
         Vector scaled = KitModule.compactDeathVelocity(original);
-        near(scaled.getX(), 0.15);
+        near(scaled.getX(), 0.08);
         near(scaled.getY(), 0.25);
-        near(scaled.getZ(), -0.225);
+        near(scaled.getZ(), -0.12);
+        Vector limited = KitModule.limitDeathVelocity(new Vector(0.6, 0.8, -0.8));
+        near(limited.getX(), 0.096);
+        near(limited.getY(), 0.8);
+        near(limited.getZ(), -0.128);
+        Vector slow = KitModule.limitDeathVelocity(scaled);
+        near(slow.getX(), scaled.getX());
+        near(slow.getY(), scaled.getY());
+        near(slow.getZ(), scaled.getZ());
         near(original.getX(), 0.2);
         near(original.getZ(), -0.3);
         Location origin = new Location(null, 10.25, 65.32, -4.5);

@@ -22,6 +22,8 @@ public final class MineNightMessagesTest {
         for(String message:new String[]{"Loaded kit 2.","§8[§9MineNight§8] §7Loaded kit 2.","[MineNight] » Loaded kit 2.","MineNight » Loaded kit 2.","MineNight Votes » Loaded kit 2."," [ MineNight ] » MineNight » Loaded kit 2."}){
             check(plain(MineNightMessages.format(message)).equals("MineNight » Loaded kit 2."),message);
         }
+        check(plain(MineNightMessages.death("7ltq","9ltq")).equals("MineNight » 7ltq was killed by 9ltq."),"player death");
+        check(plain(MineNightMessages.death("7ltq",null)).equals("MineNight » 7ltq died."),"environmental death");
         var mini=MiniMessage.miniMessage();
         Component styled=mini.deserialize("<gradient:#4682B4:#91C8FF>MineNight</gradient> <gray>» <white>Usage: /tpa");
         check(plain(MineNightMessages.format(styled)).equals("MineNight » Usage: /tpa"),"MiniMessage");

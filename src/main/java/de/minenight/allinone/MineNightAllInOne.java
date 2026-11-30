@@ -6,8 +6,15 @@ import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.GameRules;
+import org.bukkit.World;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.WorldLoadEvent;
+import io.papermc.paper.event.world.WorldGameRuleChangeEvent;
 
-public final class MineNightAllInOne extends JavaPlugin {
+public final class MineNightAllInOne extends JavaPlugin implements Listener {
     private static MineNightAllInOne instance;
     private final Map<String, MineNightModule> modules = new LinkedHashMap<>();
     private final java.util.Set<String> startedModules = new java.util.HashSet<>();
@@ -16,6 +23,8 @@ public final class MineNightAllInOne extends JavaPlugin {
 
     @Override public void onEnable() {
         instance = this;
+        getServer().getPluginManager().registerEvents(this, this);
+        for (World world : getServer().getWorlds()) disableLocatorBar(world);
         register("perms", new de.minenightperms.MineNightPerms());
         register("tab", new de.minenight.tab.MineNightTab());
         register("performance", new de.minenight.performance.MineNightPerformance());
@@ -72,6 +81,22 @@ public final class MineNightAllInOne extends JavaPlugin {
         }
         configureCommandMessages();
     }
+    private void disableLocatorBar(World world) {
+        if (!Boolean.FALSE.equals(world.getGameRuleValue(GameRules.LOCATOR_BAR))) {
+            world.setGameRule(GameRules.LOCATOR_BAR, false);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onWorldLoad(WorldLoadEvent event) {
+        disableLocatorBar(event.getWorld());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onLocatorRuleChange(WorldGameRuleChangeEvent event) {
+        if (GameRules.LOCATOR_BAR.equals(event.getGameRule())) event.setValue("false");
+    }
+
     private void configureCommandMessages(){
         for(String name:getDescription().getCommands().keySet()){
             var command=getCommand(name);
