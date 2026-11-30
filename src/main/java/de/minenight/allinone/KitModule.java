@@ -107,7 +107,7 @@ public final class KitModule extends MineNightModule implements Listener {
             Material material = Material.matchMaterial(raw);
             if (material == null) {
                 getLogger().warning("Unknown regear item: " + raw);
-            } else {
+            } else if (material != Material.RESPAWN_ANCHOR) {
                 regearMaterials.add(material);
             }
         }
@@ -124,8 +124,13 @@ public final class KitModule extends MineNightModule implements Listener {
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
+        String tierRound = de.minenight.tiertest.TierTestModule.roundDeathTag(player);
+        if (tierRound != null) {
+            deathDrops.handle(event, tierRound);
+            return;
+        }
         if (de.minenight.tiertest.TierTestModule.protectedInventory(player)) return;
-        deathDrops.handle(event);
+        deathDrops.handle(event, null);
         if (getConfig().getBoolean("death.auto-respawn", true)) {
             UUID playerId = player.getUniqueId();
             Bukkit.getScheduler().runTaskLater(core(), () -> {
@@ -627,7 +632,7 @@ public final class KitModule extends MineNightModule implements Listener {
         if(item==null||item.getType().isAir())return false;
         Material material=item.getType();
         String name=material.name();
-        return !Set.of(Material.TOTEM_OF_UNDYING,Material.ELYTRA,Material.FIREWORK_ROCKET,Material.TURTLE_HELMET).contains(material)
+        return !Set.of(Material.TOTEM_OF_UNDYING,Material.ELYTRA,Material.FIREWORK_ROCKET,Material.TURTLE_HELMET,Material.RESPAWN_ANCHOR).contains(material)
                 &&!name.endsWith("_HELMET")&&!name.endsWith("_CHESTPLATE")&&!name.endsWith("_LEGGINGS")&&!name.endsWith("_BOOTS")
                 &&!name.endsWith("_HORSE_ARMOR")&&!name.endsWith("_NAUTILUS_ARMOR")&&material!=Material.WOLF_ARMOR;
     }

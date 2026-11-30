@@ -124,6 +124,14 @@ public final class TierTestModule extends MineNightModule implements Listener {
         return module.recovery.contains(player.getUniqueId()) || module.restoring.contains(player.getUniqueId()) || (match != null && match.backedUp);
     }
 
+    public static String roundDeathTag(Player player) {
+        MineNightAllInOne plugin=MineNightAllInOne.instance();
+        if(plugin==null||!(plugin.module("tiertest") instanceof TierTestModule module))return null;
+        Match m=module.matches.get(player.getUniqueId());
+        return m!=null&&m.backedUp&&m.stage==Stage.ACTIVE&&m.dead.contains(player.getUniqueId())
+                ? m.regearId+":"+m.epoch : null;
+    }
+
     public static boolean locked(Player player) {
         MineNightAllInOne plugin = MineNightAllInOne.instance();
         if (plugin == null || !(plugin.module("tiertest") instanceof TierTestModule module)) return false;
@@ -792,11 +800,25 @@ public final class TierTestModule extends MineNightModule implements Listener {
         Bukkit.getScheduler().runTaskLater(core(),()->countdown(m,epoch,seconds-1),20);
     }
 
-    @EventHandler(priority=EventPriority.LOWEST) public void death(PlayerDeathEvent event){
+    @EventHandler(priority=EventPriority.LOWEST,ignoreCancelled=true) public void death(PlayerDeathEvent event){
         Player p=event.getEntity();Match m=matches.get(p.getUniqueId());
         if(m==null||(!m.backedUp&&!kitEditing.contains(p.getUniqueId())))return;
-        event.setKeepInventory(true);event.getDrops().clear();event.setKeepLevel(true);event.setDroppedExp(0);
-        if(m.stage==Stage.ACTIVE){
+        boolean round=m.backedUp&&m.stage==Stage.ACTIVE;
+        if(round){
+            if(event.getKeepInventory()){
+                event.getDrops().clear();
+                for(ItemStack stack:p.getInventory().getContents()){
+                    if(stack!=null&&!stack.getType().isAir()&&stack.getAmount()>0)event.getDrops().add(stack.clone());
+                }
+            }
+            event.setKeepInventory(false);
+            event.getItemsToKeep().clear();
+        }else{
+            event.setKeepInventory(true);
+            event.getDrops().clear();
+        }
+        event.setKeepLevel(true);event.setDroppedExp(0);
+        if(round){
             m.dead.add(p.getUniqueId());
             if(!m.deathScheduled){m.deathScheduled=true;long epoch=m.epoch;Bukkit.getScheduler().runTaskLater(core(),()->resolve(m,epoch),2);}
         }
@@ -1179,7 +1201,17 @@ public final class TierTestModule extends MineNightModule implements Listener {
         if(p.getOpenInventory().getTopInventory()!=menu.inventory)m.regearMenus.remove(id);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void pickup(EntityPickupItemEvent event){
-        Item item=event.getItem();Match dropped=roundDrops.get(item.getUniqueId());
+        Item item=event.getItem();
+        String deathRound=de.minenight.allinone.DeathDropEffects.tierRound(item);
+        if(deathRound!=null){
+            if(!(event.getEntity() instanceof Player p)){event.setCancelled(true);return;}
+            Match m=matches.get(p.getUniqueId());
+            if(m==null||!m.backedUp||!(m.stage==Stage.REVIEW||m.stage==Stage.ACTIVE&&m.deathScheduled)
+                    ||m.dead.contains(p.getUniqueId())||!deathRound.equals(m.regearId+":"+m.epoch)
+                    ||!inside(m,item.getLocation()))event.setCancelled(true);
+            return;
+        }
+        Match dropped=roundDrops.get(item.getUniqueId());
         if(event.getEntity() instanceof Player p){
             Match m=matches.get(p.getUniqueId());
             if(dropped!=null){
@@ -1229,10 +1261,13 @@ public final class TierTestModule extends MineNightModule implements Listener {
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void mergeDrop(ItemMergeEvent event){
-        if(roundDrops.containsKey(event.getEntity().getUniqueId())||roundDrops.containsKey(event.getTarget().getUniqueId()))event.setCancelled(true);
+        if(roundDrops.containsKey(event.getEntity().getUniqueId())||roundDrops.containsKey(event.getTarget().getUniqueId())
+                ||de.minenight.allinone.DeathDropEffects.tierRound(event.getEntity())!=null
+                ||de.minenight.allinone.DeathDropEffects.tierRound(event.getTarget())!=null)event.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void hopperDrop(InventoryPickupItemEvent event){
-        if(roundDrops.containsKey(event.getItem().getUniqueId()))event.setCancelled(true);
+        if(roundDrops.containsKey(event.getItem().getUniqueId())
+                ||de.minenight.allinone.DeathDropEffects.tierRound(event.getItem())!=null)event.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void craft(CraftItemEvent event){
         if(event.getWhoClicked() instanceof Player p&&locked(p))event.setCancelled(true);
