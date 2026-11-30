@@ -90,7 +90,7 @@ public final class KitModule extends MineNightModule implements Listener {
         roomsFile = new File(getDataFolder(), "kitrooms.yml");
         playerData = YamlConfiguration.loadConfiguration(playerFile);
         rooms = YamlConfiguration.loadConfiguration(roomsFile);
-        // Migrate the first legacy kitroom into the shared room without deleting older templates.
+        
         if (!rooms.contains(roomPath(1))) {
             boolean migrated = false;
             for (int page = 1; page <= 3; page++) {
@@ -238,7 +238,7 @@ public final class KitModule extends MineNightModule implements Listener {
         ItemStack off = playerData.getItemStack(path + ".offhand");
         inv.setItemInOffHand(off == null ? new ItemStack(Material.AIR) : off.clone());
         activeKits.put(player.getUniqueId(), number);
-        // Refill survival stats when a saved kit is equipped. Potion effects remain untouched.
+        
         org.bukkit.attribute.AttributeInstance healthAttribute = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
         if (healthAttribute != null) player.setHealth(healthAttribute.getValue());
         player.setFoodLevel(20);
@@ -343,7 +343,7 @@ public final class KitModule extends MineNightModule implements Listener {
         if (kitExists(player.getUniqueId(), kit)) {
             String path = kitPath(player.getUniqueId(), kit);
             ItemStack[] storage = readItems(playerData.getList(path + ".storage", List.of()), 36);
-            // Display hotbar above the preview inventory (0..8), then the other 27 slots.
+            
             for (int i = 0; i < 36; i++) inv.setItem(i, storage[i]);
             ItemStack[] armor = readItems(playerData.getList(path + ".armor", List.of()), 4);
             for (int i = 0; i < 4; i++) inv.setItem(37 + i, armor[i]);
@@ -835,11 +835,11 @@ public final class KitModule extends MineNightModule implements Listener {
                 }
             }
             case "kitender" -> {
-                // Vanilla chest interactions are supported; persist all contents on close.
+                
             }
             case "room" -> {
-                // The shared kitroom is a read-only item source in the upper inventory.
-                // Players may freely rearrange their own inventory in the lower section.
+                
+                
                 if (slot >= 0 && slot < top.getSize()) {
                     event.setCancelled(true);
 
@@ -883,15 +883,15 @@ public final class KitModule extends MineNightModule implements Listener {
                     return;
                 }
 
-                // Shift-click would insert player items into the shared template inventory.
-                // Collect-to-cursor could also pull template items into the cursor, so block it.
+                
+                
                 if (event.isShiftClick() || event.getAction() == InventoryAction.COLLECT_TO_CURSOR
                         || event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
                     event.setCancelled(true);
                 }
             }
             case "staffroom" -> {
-                // Do not let shift-click from the player's inventory overwrite navigation buttons.
+                
                 if (slot >= top.getSize() && event.isShiftClick()) event.setCancelled(true);
                 if (slot >= 45 && slot < 54) event.setCancelled(true);
                 if (slot == 45 && screen.page > 1) {

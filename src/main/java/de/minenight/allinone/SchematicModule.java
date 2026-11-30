@@ -336,13 +336,13 @@ public final class SchematicModule extends MineNightModule implements Listener {
         return values.stream().filter(v -> v.toLowerCase().startsWith(prefix.toLowerCase())).toList();
     }
 
-    // Spawn protection includes combat and commands from external plugins, including Bot.
-    // Staff Mode is deliberately not an exception to the no-combat/no-bot rules.
+    
+    
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onSpawnDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         if (!protectedAt(player.getLocation())) return;
-        // Do not prevent harmless environmental mechanics such as hunger or fall damage.
+        
         if (event instanceof EntityDamageByEntityEvent) event.setCancelled(true);
     }
 
@@ -352,7 +352,7 @@ public final class SchematicModule extends MineNightModule implements Listener {
         if (attacker instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
             attacker = shooter;
         }
-        // Players cannot attack out of the protected zone either.
+        
         if (attacker instanceof Player player && protectedAt(player.getLocation())) {
             event.setCancelled(true);
         }
@@ -363,7 +363,7 @@ public final class SchematicModule extends MineNightModule implements Listener {
         if (!protectedAt(event.getPlayer().getLocation())) return;
         String message = event.getMessage().trim().toLowerCase(java.util.Locale.ROOT);
         String label = message.split("\\s+", 2)[0];
-        // Block both the normal command and namespaced variants of /bot.
+        
         if (label.equals("/bot") || label.endsWith(":bot")) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(de.minenight.allinone.MineNightMessages.format("Practice bots are disabled in the protected spawn."));
@@ -404,14 +404,14 @@ public final class SchematicModule extends MineNightModule implements Listener {
             warn(player);
         }
     }
-    // Players may move freely inside the protected spawn. When they cross its
-    // horizontal schematic boundary, return them to the configured practice spawn.
-    // TPA arrivals are allowed; the boundary applies only when they later walk out.
+    
+    
+    
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onSpawnBorderMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
-        // Teleports (including /spawn, join-spawn and TPA) are intentional moves,
-        // not attempts to walk through the spawn border. Never cancel them here.
+        
+        
         if (event instanceof PlayerTeleportEvent) return;
         if (override(player) || returningToSpawn.contains(player.getUniqueId())) return;
         Location from = event.getFrom();
@@ -447,8 +447,8 @@ public final class SchematicModule extends MineNightModule implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
-        // Let /tp, /rtp, /rtpq, /spawn, /void and plugin teleports through.
-        // Ender pearls stay disabled inside protected schematic areas.
+        
+        
         if (override(event.getPlayer()) || event.getTo() == null ||
                 event.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL) return;
         if (protectedAt(event.getFrom())) {
