@@ -41,6 +41,7 @@ jobs:
           mvn -B dependency:build-classpath -DincludeScope=test -Dmdep.outputFile=target/test-classpath.txt
           java -cp "target/classes:target/test-classes:$(cat target/test-classpath.txt)" de.minenight.allinone.MineNightMessagesTest
           java -cp "target/classes:target/test-classes:$(cat target/test-classpath.txt)" de.minenight.allinone.MineNightCommandSuggestionsTest
+          java -cp "target/classes:target/test-classes:$(cat target/test-classpath.txt)" de.minenight.performance.MineNightEntityCleanupTest
       - name: Verify no embedded anti-cheat
         run: |
           python3 -c "import zipfile; z=zipfile.ZipFile('target/MineNightAllInOne.jar'); assert not any(n.startswith(('com/deathmotion/totemguard/', 'ac/grim/grimac/', 'de/minenight/totemmonitor/')) or n.endswith('/AntiCheatModule.class') for n in z.namelist()); assert z.testzip() is None"

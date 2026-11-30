@@ -100,9 +100,17 @@ final class MineNightEntityCleanup implements Listener {
         Location from = event.getFrom();
         Location to = event.getTo();
         if (to == null) return;
-        if (!from.getWorld().equals(to.getWorld()) || from.distanceSquared(to) >= minimumTeleportDistanceSquared) {
+        boolean worldChanged = !from.getWorld().equals(to.getWorld());
+        double distanceSquared = worldChanged ? 0.0 : from.distanceSquared(to);
+        if (shouldCleanupTeleport(event.getCause(), worldChanged, distanceSquared, minimumTeleportDistanceSquared)) {
             cleanup(event.getPlayer().getUniqueId());
         }
+    }
+
+    static boolean shouldCleanupTeleport(PlayerTeleportEvent.TeleportCause cause, boolean worldChanged,
+                                         double distanceSquared, double minimumDistanceSquared) {
+        return cause != PlayerTeleportEvent.TeleportCause.ENDER_PEARL
+                && (worldChanged || distanceSquared >= minimumDistanceSquared);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
