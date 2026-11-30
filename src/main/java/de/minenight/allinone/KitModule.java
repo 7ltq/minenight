@@ -125,7 +125,7 @@ public final class KitModule extends MineNightModule implements Listener {
         Bukkit.getScheduler().runTaskLater(core(), () -> {
             Player current = Bukkit.getPlayer(playerId);
             if (current != null && current.isOnline() && current.isDead()) current.spigot().respawn();
-        }, 20L);
+        }, 2L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

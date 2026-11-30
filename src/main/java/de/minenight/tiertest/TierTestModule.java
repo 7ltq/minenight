@@ -817,7 +817,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
             m.dead.add(p.getUniqueId());
             if(!m.deathScheduled){m.deathScheduled=true;long epoch=m.epoch;Bukkit.getScheduler().runTaskLater(core(),()->resolve(m,epoch),2);}
         }
-        Bukkit.getScheduler().runTaskLater(core(),()->{if(p.isOnline()&&p.isDead())p.spigot().respawn();},20);
+        Bukkit.getScheduler().runTaskLater(core(),()->{if(p.isOnline()&&p.isDead())p.spigot().respawn();},2);
     }
     @EventHandler(priority=EventPriority.HIGHEST) public void respawn(PlayerRespawnEvent event){
         Match m=matches.get(event.getPlayer().getUniqueId());
