@@ -158,8 +158,8 @@ public final class MineNightPracticeSpawn extends de.minenight.allinone.MineNigh
     }
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        // MineNight always starts players at its configured practice spawn.
-        // Do not let an old false value in an existing config disable this behavior.
+        
+        
         Bukkit.getScheduler().runTaskLater(core(), () -> {
             if (event.getPlayer().isOnline() && !de.minenight.tiertest.TierTestModule.locked(event.getPlayer())) sendSpawn(event.getPlayer(), false);
         }, 5L);

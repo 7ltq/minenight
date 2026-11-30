@@ -116,8 +116,8 @@ public final class StaffToolsModule extends MineNightModule implements Listener 
                 } else {
                     vanished.remove(id);
                 }
-                // Vanished players are visible only to server operators, regardless
-                // of the separate seevanish permission node.
+                
+                
                 for (Player viewer : Bukkit.getOnlinePlayers()) {
                     if (viewer.equals(staff)) continue;
                     setVanishedVisibility(viewer, staff, nowVanished && !viewer.isOp());
@@ -279,8 +279,8 @@ public final class StaffToolsModule extends MineNightModule implements Listener 
         FlightState previous = previousFlightStates.remove(player.getUniqueId());
         if (previous == null) return;
 
-        // Do not strip flight granted by Creative/Spectator mode while the player
-        // was vanished. In Survival/Adventure, restore the exact prior state.
+        
+        
         boolean creativeFlight = player.getGameMode() == GameMode.CREATIVE
             || player.getGameMode() == GameMode.SPECTATOR;
         if (creativeFlight) {

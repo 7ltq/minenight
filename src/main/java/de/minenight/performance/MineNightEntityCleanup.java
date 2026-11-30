@@ -24,10 +24,10 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitTask;
 
-/**
- * Removes only reliably player-owned entities when their owner leaves an area.
- * Does not scan worlds or load chunks. Entity IDs are bounded and pruned on demand.
- */
+ 
+
+
+
 final class MineNightEntityCleanup implements Listener {
     private final Map<UUID, LinkedHashSet<UUID>> byOwner = new HashMap<>();
     private BukkitTask pruneTask;
@@ -121,7 +121,7 @@ final class MineNightEntityCleanup implements Listener {
         Set<UUID> ids = byOwner.remove(owner);
         if (ids == null) return;
         for (UUID id : ids) {
-            // Bukkit.getEntity only resolves loaded entities: never force-load chunks.
+            
             Entity entity = Bukkit.getEntity(id);
             if (entity != null && entity.isValid() && !(entity instanceof Player)) entity.remove();
         }
