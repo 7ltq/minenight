@@ -47,9 +47,9 @@ public class MineNightPerms extends de.minenight.allinone.MineNightModule {
         pm.registerEvents(new ChatListener(this), core());
         pm.registerEvents(new JoinQuitListener(this), core());
         pm.registerEvents(new de.minenightperms.listeners.PermissionListener(this), core());
-        // Bukkit/Paper already hides commands according to actual permissions.
-        // Do not rewrite PlayerCommandSendEvent: it hid default-true player commands
-        // and added unverified aliases, causing client-side red command text.
+        
+        
+        
 
         if (pm.getPlugin("Vault") != null) {
             getServer().getServicesManager().register(
@@ -87,7 +87,7 @@ public class MineNightPerms extends de.minenight.allinone.MineNightModule {
         return g == null ? "white" : g.getNameGradient();
     }
 
-    /** Returns whether the player belongs to the built-in Media role. */
+     
     public boolean isMediaPlayer(java.util.UUID id) {
         if (groupManager == null || playerDataManager == null) return false;
         String groupName = playerDataManager.getPlayerData(id).getGroupName();

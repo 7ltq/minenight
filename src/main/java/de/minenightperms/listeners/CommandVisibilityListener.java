@@ -73,8 +73,8 @@ public class CommandVisibilityListener implements Listener {
         String permissionNode = command.getPermission();
         if (permissionNode == null || permissionNode.isBlank()) return true;
         Permission permission = Bukkit.getPluginManager().getPermission(permissionNode);
-        // Respect existing explicit permission denials. Only public-by-default commands
-        // should become visible without a manually added group permission.
+        
+        
         return permission != null && permission.getDefault() == org.bukkit.permissions.PermissionDefault.TRUE
                 && player.hasPermission(permissionNode);
     }
