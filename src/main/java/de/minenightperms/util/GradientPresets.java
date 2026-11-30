@@ -457,8 +457,8 @@ public class GradientPresets {
         new GradientPreset("Helios",         "<gradient:#FFFF00:#FFCC00:#FF9900:#FF6600>",                  Material.SUNFLOWER),
         new GradientPreset("Oblivion",       "<gradient:#000000:#050010:#0A0020>#0F0030>",                  Material.SCULK),
 
-        // MineNight role/name colors based on the supplied in-game references.
-        // These presets are available in BOTH the role-prefix and player-name pickers.
+        
+        
         new GradientPreset("Owner Cyan",          "#91B2FF",                            Material.CYAN_DYE),
         new GradientPreset("SR Admin Red",        "#4B63C4",                            Material.RED_DYE),
         new GradientPreset("Dev Admin Purple",    "<gradient:#7617A8:#A20B9A:#D31986>", Material.PURPLE_DYE),
