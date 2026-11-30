@@ -54,10 +54,9 @@ public final class MineNightAllInOne extends JavaPlugin {
             try {
                 entry.getValue().onEnable();
                 startedModules.add(entry.getKey());
-                if (entry.getKey().equals("playeroptimizer")) getCommand("playeroptimizer").setExecutor(entry.getValue());
-                if (entry.getKey().equals("tab")) getCommand("minenighttab").setExecutor(entry.getValue());
+                if (entry.getKey().equals("tab")) getCommand("mntab").setExecutor(entry.getValue());
                 if (entry.getKey().equals("performance")) {
-                    for (String command : java.util.List.of("mnperf", "nomobs", "noblockdrops", "no")) getCommand(command).setExecutor(entry.getValue());
+                    getCommand("mnperf").setExecutor(entry.getValue());
                 }
                 getLogger().info("Enabled module: " + entry.getKey());
             } catch (Exception error) {
@@ -67,15 +66,8 @@ public final class MineNightAllInOne extends JavaPlugin {
         }
         MineNightVoteListener voting = new MineNightVoteListener(this);
         voting.register();
-        var voteTotalCommand = getCommand("votetotal");
-        if (voteTotalCommand != null) {
-            voteTotalCommand.setExecutor(voting);
-            voteTotalCommand.setTabCompleter((sender,command,label,args)->args.length==1
-                ? org.bukkit.Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof org.bukkit.entity.Player viewer)||viewer.canSee(player)).map(org.bukkit.entity.Player::getName).toList()
-                : java.util.List.of());
-        }
         MineNightTabCompleter suggestions = new MineNightTabCompleter();
-        for (String name : java.util.List.of("tpa", "tpahere", "tpaccept", "tpadecline", "tpauto", "prac", "spawn", "minenighttab", "mnperf", "nomobs", "noblockdrops", "no", "rtpq", "settings", "back", "announcement", "playeroptimizer")) {
+        for (String name : java.util.List.of("tpa", "tpahere", "tpaccept", "tpadecline", "prac", "spawn", "mntab", "mnperf", "rtpq", "settings", "back", "announcement")) {
             var registered = getCommand(name);
             if (registered != null) registered.setTabCompleter(suggestions);
         }

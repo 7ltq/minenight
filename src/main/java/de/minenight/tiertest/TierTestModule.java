@@ -146,7 +146,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
             catch (IllegalArgumentException ignored) {}
         }
         loadPausedMatches();
-        for (String name : List.of("tiertest", "below", "above", "rerun")) {
+        for (String name : List.of("tiertest", "below", "above")) {
             PluginCommand command = Objects.requireNonNull(getCommand(name));
             command.setExecutor(this);
             command.setTabCompleter(this);
@@ -278,8 +278,8 @@ public final class TierTestModule extends MineNightModule implements Listener {
             catch(IOException e) { premades=YamlConfiguration.loadConfiguration(premadeFile);say(p,"§cCould not save premade kit.");getLogger().warning(e.toString()); }
             return true;
         }
-        if(cmd.equals("rerun")) {
-            if(args.length!=2 || !String.join(" ",args).equalsIgnoreCase("this round")) return false;
+        if(args.length>=1&&args[0].equalsIgnoreCase("rerun")) {
+            if(args.length!=1) return false;
             requestRerun(p,m);return true;
         }
         if(args.length>0 && args[0].equalsIgnoreCase("check")) {
@@ -341,13 +341,12 @@ public final class TierTestModule extends MineNightModule implements Listener {
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         List<String> choices=List.of();
         if(command.getName().equals("tiertest")) {
-            if(args.length==1) choices=List.of("accept","decline","leave","check","icons","pause","resume");
+            if(args.length==1) choices=List.of("accept","decline","leave","check","icons","pause","resume","rerun");
             else if(args.length==2&&args[0].equalsIgnoreCase("resume")&&sender instanceof Player p&&matches.containsKey(p.getUniqueId()))choices=List.of(name(matches.get(p.getUniqueId()).other(p.getUniqueId())));
             else if(args.length==2&&args[0].equalsIgnoreCase("check"))choices=List.of("below","above");
             else if(args.length==3&&args[0].equalsIgnoreCase("check"))choices=List.of("1","2","3","4","5","6","7","8","9");
             else if(args.length==2&&sender instanceof Player p&&invites.containsKey(p.getUniqueId()))choices=List.of(name(invites.get(p.getUniqueId()).from));
-        } else if(command.getName().equals("rerun")) choices=args.length==1?List.of("this"):args.length==2?List.of("round"):List.of();
-        else choices=args.length==1?List.of("ht3"):args.length==2?List.of("kit"):args.length==3?List.of("create"):List.of();
+        } else choices=args.length==1?List.of("ht3"):args.length==2?List.of("kit"):args.length==3?List.of("create"):List.of();
         if(args.length==0)return choices;
         String prefix=args[args.length-1].toLowerCase(Locale.ROOT);
         return choices.stream().filter(v->v.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();
@@ -835,7 +834,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         if(winner!=null){
             announceResult(m,winner);
             m.resultShown=true;
-            tell(m,"Final score: "+m.score.score().first()+" - "+m.score.score().second()+". /rerun this round to request a rerun.");
+            tell(m,"Final score: "+m.score.score().first()+" - "+m.score.score().second()+". /tiertest rerun to request a rerun.");
             scheduleReview(m,epoch,setting("final-review-seconds",8,1,30));
         }else{
             tell(m,"Score: "+m.score.score().first()+" - "+m.score.score().second()+". Next round in "+setting("round-review-seconds",3,1,30)+" seconds.");
@@ -861,7 +860,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
         }
         if(!m.rerunUsed.add(id)){say(p,"You already requested a rerun this round.");return;}
         m.rerunBy=id;m.rerunUntil=now+1000L*setting("rerun-seconds",8,2,30);
-        tell(m,p.getName()+" requested a rerun. Opponent: /rerun this round to accept.");
+        tell(m,p.getName()+" requested a rerun. Opponent: /tiertest rerun to accept.");
     }
     private File pauseFile(Match m){return new File(pauseDirectory,m.a+".yml");}
     private void savePaused(Match m) throws IOException {
@@ -1063,8 +1062,8 @@ public final class TierTestModule extends MineNightModule implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void commandGuard(PlayerCommandPreprocessEvent event){
         if(!locked(event.getPlayer()))return;
         String command=event.getMessage().substring(1).split(" ",2)[0].toLowerCase(Locale.ROOT);int colon=command.indexOf(':');if(colon>=0)command=command.substring(colon+1);
-        if(Set.of("tiertest","rerun","msg","tell","w","r","reply").contains(command))return;
-        if(editingKit(event.getPlayer())&&(Set.of("kit","kitroom","copy","copykit").contains(command)||command.matches("k[1-9]")))return;
+        if(Set.of("tiertest","msg","tell","w","r","reply").contains(command))return;
+        if(editingKit(event.getPlayer())&&(Set.of("kit","kitroom","copykit").contains(command)||command.matches("k[1-9]")))return;
         if(isActive(event.getPlayer())&&Set.of("tpa","tpahere","tpaccept","tpadecline").contains(command))return;
         if(Set.of("regear","rg").contains(command)&&isActive(event.getPlayer()))return;
         event.setCancelled(true);say(event.getPlayer(),msg("blocked","Action unavailable during a tier test."));

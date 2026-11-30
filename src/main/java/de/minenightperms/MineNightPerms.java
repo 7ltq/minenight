@@ -34,7 +34,7 @@ public class MineNightPerms extends de.minenight.allinone.MineNightModule {
         playerDataManager.loadPlayers();
 
         MineNightPermsCommand cmd = new MineNightPermsCommand(this);
-        var pluginCmd = getCommand("minenightperms");
+        var pluginCmd = getCommand("mnperms");
         if (pluginCmd != null) {
             pluginCmd.setExecutor(cmd);
             pluginCmd.setTabCompleter(cmd);

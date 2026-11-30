@@ -111,7 +111,7 @@ public final class KitModule extends MineNightModule implements Listener {
                 regearMaterials.add(material);
             }
         }
-        for (String name : List.of("kit", "k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8", "k9", "copykit", "copy", "regear", "kitroom", "staffkitroom")) {
+        for (String name : List.of("kit", "k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8", "k9", "copykit", "regear", "kitroom", "staffkitroom")) {
             if (getCommand(name) != null) getCommand(name).setExecutor(this);
         }
         Bukkit.getPluginManager().registerEvents(this, core());
@@ -436,24 +436,15 @@ public final class KitModule extends MineNightModule implements Listener {
                 if (args.length == 1 && args[0].matches("[1-9]")) loadKit(player, player.getUniqueId(), Integer.parseInt(args[0]));
                 else openMain(player);
             }
-            case "copykit", "copy" -> {
+            case "copykit" -> {
                 String target;
                 String number;
-                if (name.equals("copy")) {
-                    if (args.length != 3 || !args[0].equalsIgnoreCase("kit")) {
-                        player.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /copy kit <player> <1-9>"));
-                        break;
-                    }
-                    target = args[1];
-                    number = args[2];
-                } else {
-                    if (args.length != 2) {
-                        player.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /copykit <player> <1-9>"));
-                        break;
-                    }
-                    target = args[0];
-                    number = args[1];
+                if (args.length != 2) {
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /copykit <player> <1-9>"));
+                    break;
                 }
+                target = args[0];
+                number = args[1];
                 if (!number.matches("[1-9]")) {
                     player.sendMessage(de.minenight.allinone.MineNightMessages.format("Kit number must be 1-9."));
                     break;
@@ -955,11 +946,6 @@ public final class KitModule extends MineNightModule implements Listener {
         if (command.getName().equalsIgnoreCase("copykit")) {
             if (args.length == 1) return Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof Player viewer)||viewer.canSee(player)).map(Player::getName).toList();
             if (args.length == 2) return List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
-        }
-        if (command.getName().equalsIgnoreCase("copy")) {
-            if (args.length == 1) return List.of("kit");
-            if (args.length == 2) return Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof Player viewer)||viewer.canSee(player)).map(Player::getName).toList();
-            if (args.length == 3) return List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
         }
         return List.of();
     }

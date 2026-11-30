@@ -25,18 +25,11 @@ public final class MineNightTabCompleter implements TabCompleter {
                 case 3 -> equalsIgnoreCase(args[0], "spawn") && equalsIgnoreCase(args[1], "set") ? List.of("here") : List.of();
                 default -> List.of();
             } : List.of();
-            case "minenighttab" -> args.length == 1 && sender.hasPermission("minenighttab.admin") ? List.of("reload") : List.of();
+            case "mntab" -> args.length == 1 && sender.hasPermission("minenighttab.admin") ? List.of("reload") : List.of();
             case "rtpreload" -> List.of();
-            case "nomobs", "noblockdrops" -> args.length == 1 && sender.isOp() ? List.of("on", "off", "status") : List.of();
             case "mnperf" -> sender.isOp() ? switch (args.length) {
-                case 1 -> List.of("reload", "mobs", "drops");
-                case 2 -> equalsIgnoreCase(args[0], "mobs") || equalsIgnoreCase(args[0], "drops") ? List.of("on", "off", "status") : List.of();
-                default -> List.of();
-            } : List.of();
-            case "no" -> sender.isOp() ? switch (args.length) {
-                case 1 -> List.of("block");
-                case 2 -> equalsIgnoreCase(args[0], "block") ? List.of("drop") : List.of();
-                case 3 -> equalsIgnoreCase(args[0], "block") && equalsIgnoreCase(args[1], "drop") ? List.of("on", "off", "status") : List.of();
+                case 1 -> List.of("reload", "mobs", "drops", "optimizer");
+                case 2 -> equalsIgnoreCase(args[0], "optimizer") ? List.of("reload") : equalsIgnoreCase(args[0], "mobs") || equalsIgnoreCase(args[0], "drops") ? List.of("on", "off", "status") : List.of();
                 default -> List.of();
             } : List.of();
             default -> List.of();

@@ -94,7 +94,7 @@ public class MineNightPermsCommand implements CommandExecutor, TabCompleter {
 
             if (sub.equals("setprefix")) {
                 if (args.length < 4) {
-                    sender.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#6685E8>Usage: /minenightperms group <group> setprefix <text>")));
+                    sender.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#6685E8>Usage: /mnperms group <group> setprefix <text>")));
                     return true;
                 }
 
@@ -132,7 +132,7 @@ public class MineNightPermsCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("setcolor") && args.length >= 5) {
                 String target = args[3].toLowerCase();
                 if (!target.equals("role") && !target.equals("name")) {
-                    sender.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#6685E8>Usage: /minenightperms group <group> setcolor role|name <color>")));
+                    sender.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#6685E8>Usage: /mnperms group <group> setcolor role|name <color>")));
                     return true;
                 }
 
@@ -154,7 +154,7 @@ public class MineNightPermsCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("setbold") && args.length >= 4) {
                 String target = args[3].toLowerCase();
                 if (!target.equals("role") && !target.equals("name")) {
-                    sender.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#6685E8>Usage: /minenightperms group <group> setbold role|name [true|false]")));
+                    sender.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#6685E8>Usage: /mnperms group <group> setbold role|name [true|false]")));
                     return true;
                 }
                 boolean value;
@@ -295,19 +295,19 @@ public class MineNightPermsCommand implements CommandExecutor, TabCompleter {
 
     private void sendHelp(CommandSender s) {
         s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<gradient:#4B63C4:#91B2FF><bold>══ MineNightPerms Help ══</bold></gradient>")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms <#B7C7E8>- Open GUI")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms <#B7C7E8>- Open GUI")));
         s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms create <name> <#B7C7E8>- Create a group")));
         s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <name> setemoji <text>")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms reload <#B7C7E8>- Reload full config")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms group <g> info")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms group <g> setprefix <text>")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms group <g> clearprefix")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms group <g> setcolor role|name <color|preset>")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms group <g> setbold role|name [true|false]")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms group <g> permission set <perm|all> [true/false]")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms group <g> permission unset <perm>")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms group <g> permission info")));
-        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/minenightperms player set role <player> <group>")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms reload <#B7C7E8>- Reload full config")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <g> info")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <g> setprefix <text>")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <g> clearprefix")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <g> setcolor role|name <color|preset>")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <g> setbold role|name [true|false]")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <g> permission set <perm|all> [true/false]")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <g> permission unset <perm>")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms group <g> permission info")));
+        s.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>/mnperms player set role <player> <group>")));
     }
 
 

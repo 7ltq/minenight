@@ -89,7 +89,7 @@ public final class MineNightModeration extends MineNightModule implements Listen
                 if (data.getBoolean(prefix + "expiredNotice")) expiredNotices.add(id);
             } catch (IllegalArgumentException ignored) { }
         }
-        for (String name : List.of("ban", "unban", "mute", "unmute", "pardon", "banlist", "kick", "altlookup")) {
+        for (String name : List.of("ban", "unban", "mute", "unmute", "banlist", "kick", "altlookup")) {
             if (getCommand(name) != null) {getCommand(name).setExecutor(this);getCommand(name).setTabCompleter(this);}
         }
         Bukkit.getPluginManager().registerEvents(this, core());
@@ -403,13 +403,14 @@ public final class MineNightModeration extends MineNightModule implements Listen
         Bukkit.getScheduler().runTask(core(), () -> event.getPlayer().sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#6685E8>You are muted. <#B7C7E8>Reason: <white>" + escape(mute.reason) + " <#B7C7E8>| Remaining: <white>" + remaining(mute)))));
     }
     @EventHandler public void onCommands(PlayerCommandSendEvent event) {
+        event.getCommands().removeAll(Set.of("pardon", "minecraft:pardon"));
         if (event.getPlayer().hasPermission("minenight.moderation.staff")) return;
         event.getCommands().removeAll(Set.of("minecraft:ban", "minecraft:pardon", "minecraft:ban-ip", "minecraft:pardon-ip", "minecraft:banlist", "ban", "pardon", "ban-ip", "pardon-ip", "banlist"));
     }
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void intercept(PlayerCommandPreprocessEvent event) {
         String text = event.getMessage().substring(1).split(" ", 2)[0].toLowerCase(Locale.ROOT);
-        if (Set.of("minecraft:ban", "minecraft:pardon", "minecraft:ban-ip", "minecraft:pardon-ip", "minecraft:banlist", "ban-ip", "pardon-ip").contains(text)) {
+        if (Set.of("minecraft:ban", "minecraft:pardon", "minecraft:ban-ip", "minecraft:pardon-ip", "minecraft:banlist", "ban-ip", "pardon-ip", "pardon").contains(text)) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(de.minenight.allinone.MineNightMessages.format("Use /ban, /unban or /banlist from MineNight."));
         }
@@ -417,7 +418,7 @@ public final class MineNightModeration extends MineNightModule implements Listen
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void interceptConsole(ServerCommandEvent event) {
         String cmd = event.getCommand().split(" ", 2)[0].toLowerCase(Locale.ROOT);
-        if (Set.of("minecraft:ban", "minecraft:pardon", "minecraft:ban-ip", "minecraft:pardon-ip", "minecraft:banlist", "ban-ip", "pardon-ip").contains(cmd)) {
+        if (Set.of("minecraft:ban", "minecraft:pardon", "minecraft:ban-ip", "minecraft:pardon-ip", "minecraft:banlist", "ban-ip", "pardon-ip", "pardon").contains(cmd)) {
             event.setCancelled(true);
             event.getSender().sendMessage(de.minenight.allinone.MineNightMessages.format("Use /ban, /unban or /banlist from MineNight."));
         }
