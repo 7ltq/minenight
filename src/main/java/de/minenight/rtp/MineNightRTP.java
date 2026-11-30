@@ -35,14 +35,13 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class MineNightRTP extends de.minenight.allinone.MineNightModule implements Listener, CommandExecutor, TabCompleter {
-    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "end");
+    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands");
     private static final java.util.Map<String, String> GENERATED_WORLD_NAMES = java.util.Map.of(
             "plain", "plains_world",
             "snow", "snow_world",
             "desert", "desert_world",
             "mushroom", "mushroom_world",
-            "badlands", "badlands_world",
-            "end", "end_world"
+            "badlands", "badlands_world"
     );
     private final MiniMessage mm = MiniMessage.miniMessage();
     private final Set<UUID> inProgress = new HashSet<>();
@@ -52,7 +51,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         saveDefaultConfig();
         upgradeLegacyIcons();
         upgradeLegacyWorldNames();
-        ensureEndDestination();
+        removeEndDestination();
         Bukkit.getPluginManager().registerEvents(this, core());
         for (String command : List.of("rtp", "rtpgui", "rtpreload")) {
             var registered = getCommand(command);
@@ -69,8 +68,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
                 "snow", "snow_world",
                 "desert", "desert_world",
                 "mushroom", "mushroom_world",
-                "badlands", "badlands_world",
-                "end", "end_world"
+                "badlands", "badlands_world"
         );
         boolean changed = false;
         for (var entry : legacy.entrySet()) {
@@ -86,15 +84,11 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         if (changed) saveConfig();
     }
 
-    private void ensureEndDestination() {
-        if (getConfig().getConfigurationSection("destinations.end") != null) return;
-        getConfig().set("destinations.end.enabled", true);
-        getConfig().set("destinations.end.world", "end_world");
-        getConfig().set("destinations.end.display-name", "<#91B2FF>The End");
-        getConfig().set("destinations.end.plain-name", "The End");
-        getConfig().set("destinations.end.icon", "END_STONE");
-        getConfig().set("destinations.end.slot", 22);
-        saveConfig();
+    private void removeEndDestination() {
+        if (getConfig().contains("destinations.end", true)) {
+            getConfig().set("destinations.end", null);
+            saveConfig();
+        }
     }
 
     private void upgradeLegacyIcons() {
@@ -133,6 +127,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             }
             reloadConfig();
             upgradeLegacyWorldNames();
+            removeEndDestination();
             reply(sender, "reloaded");
             return true;
         }
@@ -168,7 +163,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!command.getName().equalsIgnoreCase("rtp") || args.length != 1 || !sender.hasPermission("minenightrtp.use")) return List.of();
         String prefix = args[0].toLowerCase(Locale.ROOT);
-        return List.of("plains", "snow", "desert", "mushroom", "badlands", "end")
+        return List.of("plains", "snow", "desert", "mushroom", "badlands")
                 .stream().filter(b -> b.startsWith(prefix)).toList();
     }
 
@@ -500,7 +495,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "desert" -> "SAND";
             case "mushroom" -> "MYCELIUM";
             case "badlands" -> "RED_SAND";
-            default -> "END_STONE";
+            default -> "GRASS_BLOCK";
         };
     }
 
@@ -511,7 +506,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "desert" -> "Desert";
             case "mushroom" -> "Mushroom";
             case "badlands" -> "Badlands";
-            default -> "The End";
+            default -> "Plains";
         };
     }
 

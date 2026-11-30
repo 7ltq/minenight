@@ -31,7 +31,7 @@ public final class MineNightTabCompleter implements TabCompleter {
                 case 1 -> List.of("reload", "mobs", "drops", "optimizer");
                 case 2 -> equalsIgnoreCase(args[0], "optimizer") ? List.of("reload") : equalsIgnoreCase(args[0], "mobs") || equalsIgnoreCase(args[0], "drops") ? List.of("on", "off", "status") : List.of();
                 default -> List.of();
-            } : List.of();
+            } : sender.hasPermission("minenight.playeroptimizer.admin") ? (args.length == 1 ? List.of("optimizer") : args.length == 2 && equalsIgnoreCase(args[0], "optimizer") ? List.of("reload") : List.of()) : List.of();
             default -> List.of();
         };
         return filter(options, args[args.length - 1]);

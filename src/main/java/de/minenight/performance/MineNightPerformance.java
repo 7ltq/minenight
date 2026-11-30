@@ -424,17 +424,17 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("optimizer")) {
+            if (core().module("playeroptimizer") instanceof de.minenight.playeroptimizer.MineNightPlayerOptimizer optimizer)
+                return optimizer.onCommand(sender, command, label, java.util.Arrays.copyOfRange(args, 1, args.length));
+            return true;
+        }
         if (!(sender instanceof Player player) || player.isOp()) {
             if (args.length > 0 && args[0].equalsIgnoreCase("drops")) {
                 return runNoBlockDrops(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
             }
             if (args.length > 0 && args[0].equalsIgnoreCase("mobs")) {
                 return runNoMobs(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
-            }
-            if (args.length > 0 && args[0].equalsIgnoreCase("optimizer")) {
-                if (core().module("playeroptimizer") instanceof de.minenight.playeroptimizer.MineNightPlayerOptimizer optimizer)
-                    return optimizer.onCommand(sender, command, label, java.util.Arrays.copyOfRange(args, 1, args.length));
-                return true;
             }
             if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
                 reloadConfig();
