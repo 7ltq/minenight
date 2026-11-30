@@ -224,8 +224,7 @@ public final class MineNightUtility extends MineNightModule implements Listener 
     private org.bukkit.inventory.ItemStack mediaItem(org.bukkit.Material material, String name, java.util.List<String> lore) {
         var item = new org.bukkit.inventory.ItemStack(material);
         var meta = item.getItemMeta();
-        meta.displayName(mm.deserialize(name).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
-        meta.lore(lore.stream().map(line -> mm.deserialize(line).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)).toList());
+        de.minenight.allinone.MenuTooltip.apply(meta, mm.deserialize(name), lore.stream().map(mm::deserialize).toList());
         item.setItemMeta(meta);
         return item;
     }

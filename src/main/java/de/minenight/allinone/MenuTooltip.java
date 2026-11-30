@@ -71,9 +71,14 @@ public final class MenuTooltip {
             } else if (lower.startsWith("status:") || lower.startsWith("selected:") || lower.startsWith("current:")
                     || lower.startsWith("current group:") || lower.equals("✔ selected") || lower.equals("✔ has permission")
                     || lower.equals("✗ no permission") || lower.equals("available")) {
-                status.add(text("» ", BLUE).append(line.decoration(TextDecoration.ITALIC, false)));
+                String value = plain.contains(":") ? plain.substring(plain.indexOf(':') + 1).strip() : plain;
+                String label = plain.contains(":") ? plain.substring(0, plain.indexOf(':') + 1) + " " : "";
+                TextColor color = value.equalsIgnoreCase("OFF") || value.equalsIgnoreCase("✗ no permission") ? RED
+                        : value.equalsIgnoreCase("ON") || value.equalsIgnoreCase("✔ selected") || value.equalsIgnoreCase("✔ has permission") || value.equalsIgnoreCase("available") ? GREEN : NamedTextColor.WHITE;
+                status.add(text("» ", BLUE).append(text(label, NamedTextColor.WHITE))
+                        .append(text(value, color).decorate(TextDecoration.BOLD)));
             } else {
-                info.add(information(line.decoration(TextDecoration.ITALIC, false)));
+                info.add(information(preserveTitle ? line.decoration(TextDecoration.ITALIC, false) : text(plain, NamedTextColor.WHITE)));
             }
         }
         List<Component> lore = new ArrayList<>();

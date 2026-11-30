@@ -364,10 +364,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
     private static Component flat(Component c){return c.decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC,false);}
     private ItemStack icon(Material material,String title,String... lore) {
         ItemStack item=new ItemStack(material);ItemMeta meta=item.getItemMeta();
-        Component name=legacy(title);
-        if(name.color()==null&&!title.startsWith("§"))name=name.color(LIGHT);
-        meta.displayName(flat(name));
-        meta.lore(Arrays.stream(lore).map(line->flat(line.startsWith("§")?legacy(line):Component.text(line,MUTED))).toList());
+        de.minenight.allinone.MenuTooltip.apply(meta, legacy(title), Arrays.stream(lore).map(TierTestModule::legacy).toList());
         item.setItemMeta(meta);return item;
     }
     private ItemStack selected(ItemStack item,boolean selected){

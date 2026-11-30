@@ -187,14 +187,14 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             if (material == null || !material.isItem()) material = Material.GRASS_BLOCK;
             ItemStack item = new ItemStack(material);
             ItemMeta meta = item.getItemMeta();
-            meta.displayName(format(section.getString("display-name", biome)));
+            Component name = format(section.getString("display-name", biome));
             String worldName = section.getString("world", "");
             if (Bukkit.getWorld(worldName) == null) continue;
             List<Component> lore = new ArrayList<>();
             for (String line : getConfig().getStringList("gui.lore")) {
                 lore.add(format(line.replace("{world}", worldName)));
             }
-            meta.lore(lore);
+            de.minenight.allinone.MenuTooltip.apply(meta, name, lore);
             item.setItemMeta(meta);
             inventory.setItem(slot, item);
             holder.slots.put(slot, biome);

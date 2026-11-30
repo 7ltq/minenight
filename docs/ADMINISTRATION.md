@@ -10,7 +10,7 @@ MineNight Practice core for Paper 1.21.11. Build using JDK 25 and Maven (`build.
 | Kits | `/kit [1-9]`, `/k1`–`/k9`, `/copykit <player> <1-9>`, `/kitroom`, `/regear` (`/rg`) |
 | Tier tests | `/tiertest [check|accept|decline|leave|icons|pause|resume|rerun]` |
 | Teleports | `/tpa`, `/tpahere`, `/tpaccept`, `/tpadecline` |
-| Preferences | `/settings`: chat, TPA, TPAHere, auto accept, server address |
+| Preferences | `/settings`: chat, TPA, TPAHere, auto accept, server address, rekit on respawn, personal world time |
 | Community | `/discord`, `/website`, `/vote`, `/media` |
 
 Bot, Drain and other commands from external plugins are outside this repository.
@@ -59,15 +59,15 @@ The existing permission nodes are retained for surviving functionality. Performa
 All module files are under `plugins/MineNightAllInOne/`. Existing files are not replaced wholesale.
 
 - Entity cleanup is part of `performance/config.yml` under `entity-cleanup`. Existing explicitly saved values from `entitycleanup/config.yml` are copied on first startup unless the new keys were explicitly configured. The legacy file is left intact for rollback. Cleanup still only tracks reliably player-attributed entities, without forced chunk loading.
-- The original TPA auto-accept list and hidden IP-display player list remain in their original files. The settings GUI reads and updates these stores.
+- The original TPA auto-accept list and hidden IP-display player list remain in their original files. The settings GUI reads and updates these stores. Rekit and personal time (SERVER, DAY, SUNSET, NIGHT, SUNRISE) are saved in the existing settings/players.yml. The last used kit owner and slot are saved in kits/players.yml; players without a recorded kit need to load or save one first. Tier-test kit editing does not replace the ordinary active kit.
 - The five RTP destinations are retained. The obsolete End destination is removed from RTP and RTPQueue config; no world files are deleted.
 - Vote totals and announcements still use `votes.yml`. A website integration must read the totals via an authorized server-side integration, not expose arbitrary server files.
 - The void generator and configured void world loading remain available even without the teleport command.
 - The experimental headless-tab pack is no longer built or shipped. If installed separately, remove it from the client or server pack configuration.
-- Normal deaths use vanilla inventory drops, with initial horizontal velocity reduced by 25% and immediate totem drops. Automatic respawn after 2 ticks and silent automatic kit 1 loading are built-in practice behavior, without death-specific settings. Manual kit loads still use their configured sound. Tier-test inventory recovery, scoring, regear rules and block-drop exemptions remain in place. The obsolete death configuration section and tier-test winner sound setting are removed on startup.
+- Normal deaths use vanilla inventory drops, with initial horizontal velocity reduced by 25% and immediate totem drops. Automatic respawn after 2 ticks and silent automatic loading of the last used kit (enabled by default in /settings) are built-in practice behavior, without death-specific settings. Manual kit loads still use their configured sound. Tier-test inventory recovery, scoring, regear rules and block-drop exemptions remain in place. The obsolete death configuration section and tier-test winner sound setting are removed on startup.
 
 ## Additional documentation
 
-- [Tebex delivery](TEBEX.md)
+- [Tebex delivery](../TEBEX.md)
 - [TotemGuard integration](../TOTEMGUARD-BANS.md)
 - [Historical notes](HISTORY.md) — archived previous guides and release notes, not current configuration instructions.

@@ -24,12 +24,14 @@ public class GuiManager {
 
 
     static ItemStack buildItem(Material mat, String name, List<String> lore) {
+        return buildItem(mat, name, lore, false);
+    }
+
+    static ItemStack buildItem(Material mat, String name, List<String> lore, boolean preserveTitle) {
         ItemStack item = new ItemStack(mat);
         ItemMeta  meta = item.getItemMeta();
         if (meta == null) return item;
-        meta.displayName(parse(name));
-        if (lore != null)
-            meta.lore(lore.stream().map(GuiManager::parse).collect(Collectors.toList()));
+        de.minenight.allinone.MenuTooltip.apply(meta, parse(name), lore == null ? List.of() : lore.stream().map(GuiManager::parse).toList(), preserveTitle);
         item.setItemMeta(meta);
         return item;
     }
@@ -81,7 +83,7 @@ public class GuiManager {
                     "<#B7C7E8>Group: <white>" + g.getName(),
                     "<#B7C7E8>Left click to edit",
                     "<#B7C7E8>Priority: <white>" + g.getPriority(),
-                    "<#B7C7E8>Permissions: <white>" + g.getPermissions().size())));
+                    "<#B7C7E8>Permissions: <white>" + g.getPermissions().size()), true));
         }
 
         inv.setItem(size - 5, buildItem(Material.PAPER,
@@ -201,7 +203,7 @@ public class GuiManager {
             List<String> lore = isCombo
                 ? List.of("<#B7C7E8>Symbol combo — click to set", "<#91B2FF>Preview: " + sym + " Rolle")
                 : List.of("<#B7C7E8>Click to set as emoji prefix");
-            inv.setItem(i, buildItem(Material.PAPER, label, lore));
+            inv.setItem(i, buildItem(Material.PAPER, label, lore, true));
         }
 
         inv.setItem(45, buildItem(Material.ARROW, "<#91B2FF>← Back</#91B2FF>", null));
@@ -339,7 +341,7 @@ public class GuiManager {
             var pd = plugin.getPlayerDataManager().getPlayerData(p.getUniqueId());
             ItemStack icon = buildItem(de.minenight.allinone.GuiPlayerIcons.material(viewer),
                 "<white>" + p.getName(),
-                List.of("<#B7C7E8>Current group: <white>" + pd.getGroupName()));
+                List.of("<#B7C7E8>Current group: <white>" + pd.getGroupName()), true);
             de.minenight.allinone.GuiPlayerIcons.applyProfile(icon, p);
             inv.setItem(slot++, icon);
         }
@@ -362,7 +364,7 @@ public class GuiManager {
             String role    = g.getFormattedRole();
             String display = role.isEmpty() ? "<white>" + g.getName() : role;
             inv.setItem(slot++, buildItem(Material.PLAYER_HEAD, display,
-                List.of("<#B7C7E8>Group: <white>" + g.getName(), "<#B7C7E8>Priority: <white>" + g.getPriority())));
+                List.of("<#B7C7E8>Group: <white>" + g.getName(), "<#B7C7E8>Priority: <white>" + g.getPriority()), true));
         }
 
         inv.setItem(size - 1, buildItem(Material.ARROW, "<#91B2FF>← Back</#91B2FF>", null));

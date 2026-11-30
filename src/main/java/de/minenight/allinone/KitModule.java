@@ -330,16 +330,16 @@ public final class KitModule extends MineNightModule implements Listener {
     private ItemStack icon(Material type, String title, String... description) {
         ItemStack stack = new ItemStack(type);
         ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName("§9" + title);
-        if (description.length > 0) meta.setLore(Arrays.asList(description));
+        var legacy = net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection();
+        MenuTooltip.apply(meta, legacy.deserialize(title), Arrays.stream(description).map(legacy::deserialize).toList());
         stack.setItemMeta(meta);
         return stack;
     }
 
     private ItemStack named(ItemStack stack, String title, String... description) {
         ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName("§9" + title);
-        if (description.length > 0) meta.setLore(Arrays.asList(description));
+        var legacy = net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection();
+        MenuTooltip.apply(meta, legacy.deserialize(title), Arrays.stream(description).map(legacy::deserialize).toList());
         stack.setItemMeta(meta);
         return stack;
     }

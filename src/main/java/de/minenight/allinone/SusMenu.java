@@ -25,8 +25,7 @@ final class SusMenu implements InventoryHolder {
     void put(int slot,ItemStack item,Consumer<Player> action){inventory.setItem(slot,item);if(action!=null)actions.put(slot,action);}
     static ItemStack icon(Material material,String title,NamedTextColor color,List<String> lines){
         ItemStack item=new ItemStack(material);ItemMeta meta=item.getItemMeta();
-        meta.displayName(Component.text(title,color).decoration(TextDecoration.ITALIC,false));
-        meta.lore(lines.stream().map(line->Component.text(line,NamedTextColor.GRAY).decoration(TextDecoration.ITALIC,false)).toList());
+        MenuTooltip.apply(meta, Component.text(title,color), lines.stream().map(line->(Component) Component.text(line,NamedTextColor.WHITE)).toList(), material == Material.NAME_TAG);
         item.setItemMeta(meta);return item;
     }
 }

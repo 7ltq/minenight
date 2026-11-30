@@ -43,6 +43,7 @@ jobs:
           java -cp "target/classes:target/test-classes:$(cat target/test-classpath.txt)" de.minenight.allinone.MineNightCommandSuggestionsTest
           java -cp "target/classes:target/test-classes:$(cat target/test-classpath.txt)" de.minenight.performance.MineNightEntityCleanupTest
           java -cp "target/classes:target/test-classes:$(cat target/test-classpath.txt)" de.minenight.allinone.DeathDropSpreadTest
+          java -cp "target/classes:target/test-classes:$(cat target/test-classpath.txt)" de.minenight.settings.MineNightSettingsTest
       - name: Verify no embedded anti-cheat
         run: |
           python3 -c "import zipfile; z=zipfile.ZipFile('target/MineNightAllInOne.jar'); assert not any(n.startswith(('com/deathmotion/totemguard/', 'ac/grim/grimac/', 'de/minenight/totemmonitor/')) or n.endswith('/AntiCheatModule.class') for n in z.namelist()); assert z.testzip() is None"

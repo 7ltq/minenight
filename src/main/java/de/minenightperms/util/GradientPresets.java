@@ -484,7 +484,8 @@ public class GradientPresets {
         String n  = preset.name();
         String g  = preset.gradient();
         String mm = buildMiniMessage(g, n);
-        meta.displayName(MiniMessage.miniMessage().deserialize(mm));
+        de.minenight.allinone.MenuTooltip.apply(meta, MiniMessage.miniMessage().deserialize(mm),
+                java.util.List.of(net.kyori.adventure.text.Component.text("Click to apply this color")), true);
         item.setItemMeta(meta);
         return item;
     }
