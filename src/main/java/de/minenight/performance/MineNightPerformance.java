@@ -66,8 +66,6 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     private boolean blockDropsEnabled;
     private Set<String> dropExcludedWorlds;
     private long suppressedBlockDrops;
-    private final Map<String, Long> recentlyBrokenBlocks = new HashMap<>();
-    private long lastBrokenCleanup;
 
     @Override
     public void onEnable() {
@@ -89,7 +87,6 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         reconcileTask = null;
         trackedItems.clear();
         itemFirstSeen.clear();
-        recentlyBrokenBlocks.clear();
     }
 
     private void migrateEntityCleanup() {
@@ -296,7 +293,6 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         if (!blockDropsIn(event.getBlock().getWorld()) || tierBlockDrops(event.getPlayer(), event.getBlock().getLocation())) return;
         event.setDropItems(false);
         suppressedBlockDrops++;
-        markBroken(event.getBlock().getLocation());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -317,35 +313,6 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         if (!blockDropsIn(event.getBlock().getWorld()) || tierBlockDrops(event.getBlock().getLocation())) return;
         event.setYield(0.0f);
         suppressedBlockDrops += event.blockList().size();
-    }
-
-    private String brokenKey(org.bukkit.Location location) {
-        return location.getWorld().getUID() + ":" + location.getBlockX() + ":" + location.getBlockY() + ":" + location.getBlockZ();
-    }
-
-    private void markBroken(org.bukkit.Location location) {
-        recentlyBrokenBlocks.put(brokenKey(location), System.currentTimeMillis() + 250L);
-        if (recentlyBrokenBlocks.size() > 4096 || System.currentTimeMillis() - lastBrokenCleanup > 1000L) {
-            lastBrokenCleanup = System.currentTimeMillis();
-            recentlyBrokenBlocks.entrySet().removeIf(entry -> entry.getValue() < lastBrokenCleanup);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onBlockItemSpawn(ItemSpawnEvent event) {
-        Item item = event.getEntity();
-        if (!blockDropsIn(item.getWorld()) || de.minenight.allinone.DeathDropEffects.isDeathDrop(item)) return;
-        org.bukkit.Location location = item.getLocation();
-        if (tierBlockDrops(location)) return;
-        long now = System.currentTimeMillis();
-        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-            String key = brokenKey(location.clone().add(x, y, z));
-            Long expires = recentlyBrokenBlocks.get(key);
-            if (expires != null && expires >= now) {
-                event.setCancelled(true);
-                return;
-            }
-        }
     }
 
     private void sendDropStatus(CommandSender sender) {

@@ -1,10 +1,6 @@
 death:
   auto-respawn: true
   auto-equip-kit-1: true
-  compact-drops: true
-  drop-spread-radius: 1.0
-  totem-delay-seconds: 3
-  totem-particles: true
 
 regear:
   combat-delay-seconds: 10

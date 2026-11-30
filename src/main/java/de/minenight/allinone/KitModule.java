@@ -57,7 +57,6 @@ public final class KitModule extends MineNightModule implements Listener {
     private YamlConfiguration playerData;
     private YamlConfiguration rooms;
     private Set<Material> regearMaterials;
-    private DeathDropEffects deathDrops;
 
     private static final class Screen implements InventoryHolder {
         final String type;
@@ -76,15 +75,14 @@ public final class KitModule extends MineNightModule implements Listener {
 
     @Override public void onEnable() {
         saveDefaultConfig();
-        if (!getConfig().isSet("death.totem-delay-seconds")) {
-            if (getConfig().getDouble("death.drop-spread-radius", 1.5) == 1.5) {
-                getConfig().set("death.drop-spread-radius", 1.0);
+        boolean obsoleteDeathConfig = false;
+        for (String key : List.of("compact-drops", "drop-spread-radius", "totem-delay-seconds", "totem-particles")) {
+            if (getConfig().contains("death." + key, true)) {
+                getConfig().set("death." + key, null);
+                obsoleteDeathConfig = true;
             }
-            getConfig().set("death.totem-delay-seconds", 3);
-            getConfig().set("death.totem-particles", true);
-            saveConfig();
         }
-        deathDrops = new DeathDropEffects(core(), getConfig());
+        if (obsoleteDeathConfig) saveConfig();
         shulkerKey = new NamespacedKey(core(), "regear_box");
         playerFile = new File(getDataFolder(), "players.yml");
         roomsFile = new File(getDataFolder(), "kitrooms.yml");
@@ -117,21 +115,16 @@ public final class KitModule extends MineNightModule implements Listener {
         Bukkit.getPluginManager().registerEvents(this, core());
     }
 
-    @Override public void onDisable() {
-        if (deathDrops != null) deathDrops.close();
-    }
-
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
         if (de.minenight.tiertest.TierTestModule.protectedInventory(player)) return;
-        deathDrops.handle(event);
         if (getConfig().getBoolean("death.auto-respawn", true)) {
             UUID playerId = player.getUniqueId();
             Bukkit.getScheduler().runTaskLater(core(), () -> {
                 Player current = Bukkit.getPlayer(playerId);
                 if (current != null && current.isOnline() && current.isDead()) current.spigot().respawn();
-            }, 2L);
+            }, 20L);
         }
     }
 
@@ -143,7 +136,7 @@ public final class KitModule extends MineNightModule implements Listener {
         Bukkit.getScheduler().runTaskLater(core(), () -> {
             Player player = Bukkit.getPlayer(playerId);
             if (player == null || !player.isOnline() || player.isDead() || de.minenight.tiertest.TierTestModule.locked(player)) return;
-            if (kitExists(playerId, 1)) loadKit(player, playerId, 1);
+            if (kitExists(playerId, 1)) loadKit(player, playerId, 1, false);
         }, 1L);
     }
 
@@ -226,6 +219,10 @@ public final class KitModule extends MineNightModule implements Listener {
     }
 
     private void loadKit(Player player, UUID owner, int number) {
+        loadKit(player, owner, number, true);
+    }
+
+    private void loadKit(Player player, UUID owner, int number, boolean playSound) {
         if (de.minenight.tiertest.TierTestModule.locked(player)&&!de.minenight.tiertest.TierTestModule.editingKit(player)) return;
         String path = kitPath(owner, number);
         if (!kitExists(owner, number)) {
@@ -244,7 +241,7 @@ public final class KitModule extends MineNightModule implements Listener {
         player.setFoodLevel(20);
         player.setSaturation(20.0f);
         player.updateInventory();
-        if (getConfig().getBoolean("sounds.kit-loaded.enabled", true)) {
+        if (playSound && getConfig().getBoolean("sounds.kit-loaded.enabled", true)) {
             String soundName = getConfig().getString("sounds.kit-loaded.sound", "ENTITY_PLAYER_LEVELUP");
             try {
                 Sound sound = Sound.valueOf(soundName);

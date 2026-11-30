@@ -57,5 +57,3 @@ gui:
   below-icon: DIAMOND_SWORD
   above-icon: NETHERITE_SWORD
   premade-icon: ENDER_CHEST
-sounds:
-  winner: UI_TOAST_CHALLENGE_COMPLETE

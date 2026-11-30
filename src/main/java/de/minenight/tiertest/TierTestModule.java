@@ -811,7 +811,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
             m.dead.add(p.getUniqueId());
             if(!m.deathScheduled){m.deathScheduled=true;long epoch=m.epoch;Bukkit.getScheduler().runTaskLater(core(),()->resolve(m,epoch),2);}
         }
-        Bukkit.getScheduler().runTaskLater(core(),()->{if(p.isOnline()&&p.isDead())p.spigot().respawn();},2);
+        Bukkit.getScheduler().runTaskLater(core(),()->{if(p.isOnline()&&p.isDead())p.spigot().respawn();},20);
     }
     @EventHandler(priority=EventPriority.HIGHEST) public void respawn(PlayerRespawnEvent event){
         Match m=matches.get(event.getPlayer().getUniqueId());
@@ -999,7 +999,6 @@ public final class TierTestModule extends MineNightModule implements Listener {
         for(UUID id:m.ids()){
             Player p=Bukkit.getPlayer(id);if(p==null||p.isDead())continue;
             boolean won=winner.equals(id);p.sendTitle(won?"§aYOU WON!":"§cYOU LOST!",score,0,60,10);
-            if(won)try{p.playSound(p.getLocation(),Sound.valueOf(getConfig().getString("sounds.winner","UI_TOAST_CHALLENGE_COMPLETE")),1,1);}catch(IllegalArgumentException ignored){}
         }
     }
     private void sendSpawn(Player p){if(core().module("spawn") instanceof MineNightPracticeSpawn spawn)spawn.sendSpawn(p);}
