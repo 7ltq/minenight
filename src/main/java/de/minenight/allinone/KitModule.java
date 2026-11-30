@@ -201,13 +201,13 @@ public final class KitModule extends MineNightModule implements Listener {
     }
 
     static Vector compactDeathVelocity(Vector velocity) {
-        return new Vector(velocity.getX() * 0.32, velocity.getY(), velocity.getZ() * 0.32);
+        return new Vector(velocity.getX() * 0.29, velocity.getY(), velocity.getZ() * 0.29);
     }
 
     static Vector limitDeathVelocity(Vector velocity) {
         double horizontal = Math.hypot(velocity.getX(), velocity.getZ());
-        if (horizontal <= 0.128) return velocity.clone();
-        double factor = 0.128 / horizontal;
+        if (horizontal <= 0.116) return velocity.clone();
+        double factor = 0.116 / horizontal;
         return new Vector(velocity.getX() * factor, velocity.getY(), velocity.getZ() * factor);
     }
 
