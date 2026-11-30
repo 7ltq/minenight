@@ -262,9 +262,19 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         return blockDropsEnabled && !dropExcludedWorlds.contains(world.getName().toLowerCase(Locale.ROOT));
     }
 
+    private boolean tierBlockDrops(org.bukkit.Location location) {
+        return core().module("tiertest") instanceof de.minenight.tiertest.TierTestModule tier
+            && tier.allowsBlockDrops(location);
+    }
+
+    private boolean tierBlockDrops(org.bukkit.entity.Player player, org.bukkit.Location location) {
+        return core().module("tiertest") instanceof de.minenight.tiertest.TierTestModule tier
+            && tier.allowsBlockDrops(player, location);
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (!blockDropsIn(event.getBlock().getWorld())) return;
+        if (!blockDropsIn(event.getBlock().getWorld()) || tierBlockDrops(event.getPlayer(), event.getBlock().getLocation())) return;
         event.setDropItems(false);
         suppressedBlockDrops++;
         markBroken(event.getBlock().getLocation());
@@ -272,20 +282,20 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockDropItem(BlockDropItemEvent event) {
-        if (!blockDropsIn(event.getBlock().getWorld())) return;
+        if (!blockDropsIn(event.getBlock().getWorld()) || tierBlockDrops(event.getPlayer(), event.getBlock().getLocation())) return;
         event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
-        if (!blockDropsIn(event.getLocation().getWorld())) return;
+        if (!blockDropsIn(event.getLocation().getWorld()) || tierBlockDrops(event.getLocation())) return;
         event.setYield(0.0f);
         suppressedBlockDrops += event.blockList().size();
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
-        if (!blockDropsIn(event.getBlock().getWorld())) return;
+        if (!blockDropsIn(event.getBlock().getWorld()) || tierBlockDrops(event.getBlock().getLocation())) return;
         event.setYield(0.0f);
         suppressedBlockDrops += event.blockList().size();
     }
@@ -307,6 +317,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         Item item = event.getEntity();
         if (!blockDropsIn(item.getWorld()) || de.minenight.allinone.DeathDropEffects.isDeathDrop(item)) return;
         org.bukkit.Location location = item.getLocation();
+        if (tierBlockDrops(location)) return;
         long now = System.currentTimeMillis();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
             String key = brokenKey(location.clone().add(x, y, z));

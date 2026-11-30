@@ -124,13 +124,8 @@ public final class KitModule extends MineNightModule implements Listener {
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
-        String tierRound = de.minenight.tiertest.TierTestModule.roundDeathTag(player);
-        if (tierRound != null) {
-            deathDrops.handle(event, tierRound);
-            return;
-        }
         if (de.minenight.tiertest.TierTestModule.protectedInventory(player)) return;
-        deathDrops.handle(event, null);
+        deathDrops.handle(event);
         if (getConfig().getBoolean("death.auto-respawn", true)) {
             UUID playerId = player.getUniqueId();
             Bukkit.getScheduler().runTaskLater(core(), () -> {

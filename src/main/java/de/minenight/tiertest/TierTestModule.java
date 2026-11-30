@@ -36,6 +36,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
     private final Map<UUID, Invite> invites = new HashMap<>();
     private final Set<UUID> kitEditing = new HashSet<>();
     private final Map<UUID, Match> roundDrops = new HashMap<>();
+    private final Map<Location, Match> explosionDropSources = new HashMap<>();
     private final NamespacedKey regearKey = new NamespacedKey("minenight","tier_regear");
     private final Map<UUID, Resume> suspendedMenus = new HashMap<>();
     private final Set<UUID> openingMenus = new HashSet<>();
@@ -122,14 +123,6 @@ public final class TierTestModule extends MineNightModule implements Listener {
         if (plugin == null || !(plugin.module("tiertest") instanceof TierTestModule module)) return false;
         Match match = module.matches.get(player.getUniqueId());
         return module.recovery.contains(player.getUniqueId()) || module.restoring.contains(player.getUniqueId()) || (match != null && match.backedUp);
-    }
-
-    public static String roundDeathTag(Player player) {
-        MineNightAllInOne plugin=MineNightAllInOne.instance();
-        if(plugin==null||!(plugin.module("tiertest") instanceof TierTestModule module))return null;
-        Match m=module.matches.get(player.getUniqueId());
-        return m!=null&&m.backedUp&&m.stage==Stage.ACTIVE&&m.dead.contains(player.getUniqueId())
-                ? m.regearId+":"+m.epoch : null;
     }
 
     public static boolean locked(Player player) {
@@ -745,6 +738,17 @@ public final class TierTestModule extends MineNightModule implements Listener {
     private int radius(){return setting("arena-radius",150,32,512);}
     private boolean inside(Match m,Location l){return m.center!=null&&Objects.equals(m.center.getWorld(),l.getWorld())&&Math.abs(l.getX()-m.center.getX())<=radius()&&Math.abs(l.getZ()-m.center.getZ())<=radius();}
     private Match area(Location l){for(Match m:matches.values())if(m.playing()&&inside(m,l))return m;return null;}
+    private Match activeArea(Location location){
+        Match m=area(location);
+        return m!=null&&m.stage==Stage.ACTIVE&&!m.deathScheduled?m:null;
+    }
+    public boolean allowsBlockDrops(Location location){
+        return activeArea(location)!=null;
+    }
+    public boolean allowsBlockDrops(Player player,Location location){
+        Match m=matches.get(player.getUniqueId());
+        return m!=null&&isActive(player)&&activeArea(location)==m;
+    }
     private boolean free(Match m,MineNightRTP.TierPair pair){
         Location center=pair.first().clone().add(pair.second().toVector().subtract(pair.first().toVector()).multiply(.5));
         for(Match other:new HashSet<>(matches.values()))if(other!=m&&other.playing()&&other.center!=null&&Objects.equals(other.center.getWorld(),center.getWorld())&&Math.abs(other.center.getX()-center.getX())<=radius()*2+32&&Math.abs(other.center.getZ()-center.getZ())<=radius()*2+32)return false;
@@ -803,22 +807,8 @@ public final class TierTestModule extends MineNightModule implements Listener {
     @EventHandler(priority=EventPriority.LOWEST,ignoreCancelled=true) public void death(PlayerDeathEvent event){
         Player p=event.getEntity();Match m=matches.get(p.getUniqueId());
         if(m==null||(!m.backedUp&&!kitEditing.contains(p.getUniqueId())))return;
-        boolean round=m.backedUp&&m.stage==Stage.ACTIVE;
-        if(round){
-            if(event.getKeepInventory()){
-                event.getDrops().clear();
-                for(ItemStack stack:p.getInventory().getContents()){
-                    if(stack!=null&&!stack.getType().isAir()&&stack.getAmount()>0)event.getDrops().add(stack.clone());
-                }
-            }
-            event.setKeepInventory(false);
-            event.getItemsToKeep().clear();
-        }else{
-            event.setKeepInventory(true);
-            event.getDrops().clear();
-        }
-        event.setKeepLevel(true);event.setDroppedExp(0);
-        if(round){
+        event.setKeepInventory(true);event.getDrops().clear();event.setKeepLevel(true);event.setDroppedExp(0);
+        if(m.stage==Stage.ACTIVE){
             m.dead.add(p.getUniqueId());
             if(!m.deathScheduled){m.deathScheduled=true;long epoch=m.epoch;Bukkit.getScheduler().runTaskLater(core(),()->resolve(m,epoch),2);}
         }
@@ -1066,7 +1056,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
             if(m.stage!=Stage.SUSPENDED)finish(m,null,"Tier test stopped.");
         }
         for(Player p:Bukkit.getOnlinePlayers())if(recovery.contains(p.getUniqueId())&&!p.isDead())recover(p);
-        invites.clear();matches.clear();kitEditing.clear();roundDrops.clear();originalBoards.clear();suspendedMenus.clear();openingMenus.clear();pendingReopen.clear();
+        invites.clear();matches.clear();kitEditing.clear();roundDrops.clear();explosionDropSources.clear();originalBoards.clear();suspendedMenus.clear();openingMenus.clear();pendingReopen.clear();
     }
 
     private boolean frozen(Player p){Match m=matches.get(p.getUniqueId());return kitEditing.contains(p.getUniqueId())||(m!=null&&m.backedUp&&m.stage!=Stage.ACTIVE)||(m==null&&recovery.contains(p.getUniqueId()));}
@@ -1184,7 +1174,7 @@ public final class TierTestModule extends MineNightModule implements Listener {
             external.add(new ItemStack(box.getType()));
             for(ItemStack item:box.getSnapshotInventory().getContents())collectExternal(item,external);
         }
-        for(var entry:m.droppedBy.entrySet())if(entry.getValue().equals(p.getUniqueId())&&Bukkit.getEntity(entry.getKey()) instanceof Item item&&item.isValid())collectExternal(item.getItemStack(),external);
+        for(var entry:m.droppedBy.entrySet())if((entry.getValue()==null||entry.getValue().equals(p.getUniqueId()))&&Bukkit.getEntity(entry.getKey()) instanceof Item item&&item.isValid())collectExternal(item.getItemStack(),external);
         ((KitModule)core().module("kits")).refillTierPlayer(p,m.kits.get(p.getUniqueId()),external,rules(m.type).regearLimits());
     }
     private void openRegear(Player p,Match m){
@@ -1201,21 +1191,12 @@ public final class TierTestModule extends MineNightModule implements Listener {
         if(p.getOpenInventory().getTopInventory()!=menu.inventory)m.regearMenus.remove(id);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void pickup(EntityPickupItemEvent event){
-        Item item=event.getItem();
-        String deathRound=de.minenight.allinone.DeathDropEffects.tierRound(item);
-        if(deathRound!=null){
-            if(!(event.getEntity() instanceof Player p)){event.setCancelled(true);return;}
-            Match m=matches.get(p.getUniqueId());
-            if(m==null||!m.backedUp||!(m.stage==Stage.REVIEW||m.stage==Stage.ACTIVE&&m.deathScheduled)
-                    ||m.dead.contains(p.getUniqueId())||!deathRound.equals(m.regearId+":"+m.epoch)
-                    ||!inside(m,item.getLocation()))event.setCancelled(true);
-            return;
-        }
-        Match dropped=roundDrops.get(item.getUniqueId());
+        Item item=event.getItem();Match dropped=roundDrops.get(item.getUniqueId());
         if(event.getEntity() instanceof Player p){
             Match m=matches.get(p.getUniqueId());
             if(dropped!=null){
-                if(m!=dropped||!isActive(p)||!p.getUniqueId().equals(dropped.droppedBy.get(item.getUniqueId()))||!inside(m,item.getLocation()))event.setCancelled(true);
+                UUID owner=dropped.droppedBy.get(item.getUniqueId());
+                if(m!=dropped||!isActive(p)||(owner!=null&&!p.getUniqueId().equals(owner))||!inside(m,item.getLocation()))event.setCancelled(true);
                 return;
             }
             if(locked(p)||area(item.getLocation())!=null)event.setCancelled(true);
@@ -1261,13 +1242,10 @@ public final class TierTestModule extends MineNightModule implements Listener {
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void mergeDrop(ItemMergeEvent event){
-        if(roundDrops.containsKey(event.getEntity().getUniqueId())||roundDrops.containsKey(event.getTarget().getUniqueId())
-                ||de.minenight.allinone.DeathDropEffects.tierRound(event.getEntity())!=null
-                ||de.minenight.allinone.DeathDropEffects.tierRound(event.getTarget())!=null)event.setCancelled(true);
+        if(roundDrops.containsKey(event.getEntity().getUniqueId())||roundDrops.containsKey(event.getTarget().getUniqueId()))event.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void hopperDrop(InventoryPickupItemEvent event){
-        if(roundDrops.containsKey(event.getItem().getUniqueId())
-                ||de.minenight.allinone.DeathDropEffects.tierRound(event.getItem())!=null)event.setCancelled(true);
+        if(roundDrops.containsKey(event.getItem().getUniqueId()))event.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void craft(CraftItemEvent event){
         if(event.getWhoClicked() instanceof Player p&&locked(p))event.setCancelled(true);
@@ -1337,7 +1315,14 @@ public final class TierTestModule extends MineNightModule implements Listener {
             p.getInventory().addItem(item);m.containers.remove(block.getLocation());block.setType(Material.AIR,false);return;
         }
         if(block.getState() instanceof org.bukkit.block.Container||block.getType()==Material.ENDER_CHEST){event.setCancelled(true);return;}
-        event.setDropItems(false);event.setExpToDrop(0);
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void trackMinedDrops(BlockDropItemEvent event){
+        Match m=matches.get(event.getPlayer().getUniqueId());
+        if(m==null||!allowsBlockDrops(event.getPlayer(),event.getBlock().getLocation()))return;
+        for(Item item:event.getItems()){
+            UUID id=item.getUniqueId();
+            roundDrops.put(id,m);m.droppedBy.put(id,event.getPlayer().getUniqueId());
+        }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void hopper(InventoryMoveItemEvent event){
         for(Inventory inv:List.of(event.getSource(),event.getDestination()))if(inv.getLocation()!=null&&area(inv.getLocation())!=null){event.setCancelled(true);return;}
@@ -1346,7 +1331,33 @@ public final class TierTestModule extends MineNightModule implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void blockExplosion(BlockExplodeEvent event){protectExplosion(event.getBlock().getLocation(),event.blockList());}
     private void protectExplosion(Location source,List<Block> blocks){
         Match origin=area(source);
-        blocks.removeIf(block->{Match region=area(block.getLocation());return region!=null&&(region!=origin||region.containers.containsKey(block.getLocation())||block.getState() instanceof org.bukkit.block.Container);});
+        blocks.removeIf(block->{Match region=area(block.getLocation());return region!=null&&(region!=origin||region.containers.containsKey(block.getLocation())||block.getState() instanceof org.bukkit.block.Container)||origin!=null&&origin.stage==Stage.ACTIVE&&region!=origin;});
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void trackEntityExplosion(EntityExplodeEvent event){
+        if(event.getYield()>0)trackExplosionSources(event.getLocation(),event.blockList());
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void trackBlockExplosion(BlockExplodeEvent event){
+        if(event.getYield()>0)trackExplosionSources(event.getBlock().getLocation(),event.blockList());
+    }
+    private void trackExplosionSources(Location source,List<Block> blocks){
+        Match m=activeArea(source);
+        if(m==null)return;
+        List<Location> marked=new ArrayList<>();
+        for(Block block:blocks){
+            Location location=block.getLocation();
+            if(activeArea(location)!=m)continue;
+            explosionDropSources.put(location,m);marked.add(location);
+        }
+        if(!marked.isEmpty())Bukkit.getScheduler().runTask(core(),()->{
+            for(Location location:marked)explosionDropSources.remove(location,m);
+        });
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void trackExplosionDrop(ItemSpawnEvent event){
+        Item item=event.getEntity();
+        Location location=item.getLocation().getBlock().getLocation();
+        Match m=explosionDropSources.get(location);
+        if(m==null||activeArea(location)!=m||roundDrops.containsKey(item.getUniqueId()))return;
+        roundDrops.put(item.getUniqueId(),m);m.droppedBy.put(item.getUniqueId(),null);
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void lingering(AreaEffectCloudApplyEvent event){
         Match source=event.getEntity().getSource() instanceof Player p?matches.get(p.getUniqueId()):null;
