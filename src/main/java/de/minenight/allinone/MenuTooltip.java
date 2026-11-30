@@ -48,11 +48,11 @@ public final class MenuTooltip {
         meta.lore(lore);
     }
 
-    public static void apply(ItemMeta meta, Component name, List<Component> lines) {
+    public static void apply(ItemMeta meta, Component name, List<? extends Component> lines) {
         apply(meta, name, lines, false);
     }
 
-    public static void apply(ItemMeta meta, Component name, List<Component> lines, boolean preserveTitle) {
+    public static void apply(ItemMeta meta, Component name, List<? extends Component> lines, boolean preserveTitle) {
         String raw = PLAIN.serialize(name);
         if (raw.isBlank()) {
             meta.displayName(Component.empty());
