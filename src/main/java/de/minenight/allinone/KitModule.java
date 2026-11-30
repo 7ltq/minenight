@@ -56,7 +56,32 @@ public final class KitModule extends MineNightModule implements Listener {
     private record PendingDrops(Location origin, int tick, List<ItemStack> items) {}
     private final List<PendingDrops> pendingDrops = new ArrayList<>();
     private final Map<UUID, Long> lastHit = new HashMap<>();
-    private final Map<UUID, Integer> activeKits = new HashMap<>();
+    private record KitRef(UUID owner, int number) {}
+    
+    private KitRef activeKit(UUID player) {
+        String path = "players." + player + ".active-kit";
+        int number = playerData.getInt(path + ".number", 0);
+        String owner = playerData.getString(path + ".owner");
+        if (number < 1 || number > 9 || owner == null) return null;
+        try { return new KitRef(UUID.fromString(owner), number); }
+        catch (IllegalArgumentException ignored) { return null; }
+    }
+
+    private KitRef regearKit(UUID player) {
+        KitRef current = activeKit(player);
+        return current != null ? current : new KitRef(player, 1);
+    }
+
+    private void rememberKit(Player player, UUID owner, int number) {
+        if (de.minenight.tiertest.TierTestModule.locked(player)) return;
+        UUID id = player.getUniqueId();
+        KitRef ref = new KitRef(owner, number);
+        if (ref.equals(activeKit(id))) return;
+        String path = "players." + id + ".active-kit";
+        playerData.set(path + ".owner", owner.toString());
+        playerData.set(path + ".number", number);
+        save(playerData, playerFile);
+    }
     private NamespacedKey shulkerKey;
     private File playerFile;
     private File roomsFile;
@@ -70,6 +95,7 @@ public final class KitModule extends MineNightModule implements Listener {
         final int page;
         final UUID owner;
         Inventory inventory;
+        KitRef regearKit;
         Screen(String type, int kit, int page, UUID owner) {
             this.type = type;
             this.kit = kit;
@@ -179,7 +205,10 @@ public final class KitModule extends MineNightModule implements Listener {
         Bukkit.getScheduler().runTaskLater(core(), () -> {
             Player player = Bukkit.getPlayer(playerId);
             if (player == null || !player.isOnline() || player.isDead() || de.minenight.tiertest.TierTestModule.locked(player)) return;
-            if (kitExists(playerId, 1)) loadKit(player, playerId, 1, false);
+            if (core().module("settings") instanceof de.minenight.settings.MineNightSettings settings
+                    && !settings.rekitOnRespawn(playerId)) return;
+            KitRef kit = activeKit(playerId);
+            if (kit != null && kitExists(kit.owner(), kit.number())) loadKit(player, kit.owner(), kit.number(), false);
         }, 1L);
     }
 
@@ -277,7 +306,7 @@ public final class KitModule extends MineNightModule implements Listener {
         inv.setArmorContents(readItems(playerData.getList(path + ".armor", List.of()), inv.getArmorContents().length));
         ItemStack off = playerData.getItemStack(path + ".offhand");
         inv.setItemInOffHand(off == null ? new ItemStack(Material.AIR) : off.clone());
-        activeKits.put(player.getUniqueId(), number);
+        rememberKit(player, owner, number);
         
         org.bukkit.attribute.AttributeInstance healthAttribute = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
         if (healthAttribute != null) player.setHealth(healthAttribute.getValue());
@@ -351,7 +380,7 @@ public final class KitModule extends MineNightModule implements Listener {
             inv.setItem(KIT_CHEST_SLOTS[n - 1], icon(chestMaterial, "Kit " + n,
                     "§7Left-click: load kit",
                     "§7Right-click: view and edit kit",
-                    "§8/kit" + n + " also works"));
+                    "§8/k" + n + " also works"));
             inv.setItem(KIT_ROOM_SLOTS[n - 1], icon(Material.ENDER_CHEST, "Kit " + n + " Ender Chest",
                     "§7Open your private kit storage",
                     "§7Independent for each kit"));
@@ -361,7 +390,7 @@ public final class KitModule extends MineNightModule implements Listener {
                 "§7Right-click a kit chest to preview it",
                 "§7Then select Save Inventory to Kit"));
         inv.setItem(29, icon(Material.BOOK, "Copy Guide",
-                "§7Use §f/copy kit <player> <1-9>",
+                "§7Use §f/copykit <player> <1-9>",
                 "§7to copy another player's kit"));
         inv.setItem(30, icon(Material.ANVIL, "Repair Inventory",
                 "§7Repairs all carried and worn items"));
@@ -546,10 +575,10 @@ public final class KitModule extends MineNightModule implements Listener {
             player.sendMessage(MineNightMessages.format("Wait "+((wait+999)/1000)+" seconds after taking damage."));
             return;
         }
-        int kit=activeKits.getOrDefault(player.getUniqueId(),1);
-        if(!kitExists(player.getUniqueId(),kit)){
+        KitRef kit=regearKit(player.getUniqueId());
+        if(!kitExists(kit.owner(),kit.number())){
             event.setCancelled(true);
-            player.sendMessage(MineNightMessages.format("Save kit "+kit+" first."));
+            player.sendMessage(MineNightMessages.format("Load or save a kit first."));
         }
     }
 
@@ -557,7 +586,7 @@ public final class KitModule extends MineNightModule implements Listener {
     public void useDroppedRegear(PlayerDropItemEvent event){
         Player player=event.getPlayer();
         if(!normalRegearItem(event.getItemDrop().getItemStack())||de.minenight.tiertest.TierTestModule.locked(player))return;
-        int kit=activeKits.getOrDefault(player.getUniqueId(),1);
+        KitRef kit=regearKit(player.getUniqueId());
         event.getItemDrop().setPickupDelay(Integer.MAX_VALUE);
         event.getItemDrop().remove();
         Bukkit.getScheduler().runTask(core(),()->{
@@ -591,9 +620,10 @@ public final class KitModule extends MineNightModule implements Listener {
         if (!box.getPersistentDataContainer().has(shulkerKey, PersistentDataType.BYTE)) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
-        int kit = activeKits.getOrDefault(player.getUniqueId(), 1);
+        KitRef kit = regearKit(player.getUniqueId());
         event.getClickedBlock().setType(Material.AIR, false);
-        Inventory inv = screen("regear", player, kit, 1, 27, "§9Regear");
+        Inventory inv = screen("regear", player, kit.number(), 1, 27, "§9Regear");
+        ((Screen) inv.getHolder()).regearKit = kit;
         for (int i = 0; i < 27; i++) if (i != 13) inv.setItem(i, pane());
         inv.setItem(13, icon(Material.LIME_DYE, "Regear Now",
                 "§7Restock whitelisted kit items",
@@ -639,11 +669,11 @@ public final class KitModule extends MineNightModule implements Listener {
         return count;
     }
 
-    private void refillPlayer(Player player, int kit) {
-        if (de.minenight.tiertest.TierTestModule.locked(player)) return;
-        String path = kitPath(player.getUniqueId(), kit);
-        if (!kitExists(player.getUniqueId(), kit)) {
-            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Save kit " + kit + " first."));
+    private void refillPlayer(Player player, KitRef kit) {
+        if (de.minenight.tiertest.TierTestModule.locked(player) || kit == null) return;
+        String path = kitPath(kit.owner(), kit.number());
+        if (!kitExists(kit.owner(), kit.number())) {
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Load or save a kit first."));
             return;
         }
         refillFromSnapshot(player, readItems(playerData.getList(path + ".storage", List.of()), 36), playerData.getItemStack(path + ".offhand"), List.of());
@@ -864,7 +894,7 @@ public final class KitModule extends MineNightModule implements Listener {
                 if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT) return;
                 if (slot == 49) {
                     recordKit(player, screen.kit);
-                    activeKits.put(player.getUniqueId(), screen.kit);
+                    rememberKit(player, player.getUniqueId(), screen.kit);
                     player.playSound(player.getLocation(), Sound.BLOCK_CHEST_CLOSE, 1f, 1.2f);
                     player.sendMessage(de.minenight.allinone.MineNightMessages.format("Saved inventory to Kit " + screen.kit + "."));
                     openPreview(player, screen.kit);
@@ -952,7 +982,7 @@ public final class KitModule extends MineNightModule implements Listener {
             case "regear" -> {
                 event.setCancelled(true);
                 if (slot == 13) {
-                    refillPlayer(player, screen.kit);
+                    refillPlayer(player, screen.regearKit);
                     player.closeInventory();
                 }
             }
