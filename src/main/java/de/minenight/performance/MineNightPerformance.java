@@ -45,6 +45,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     private final Map<UUID, Long> itemFirstSeen = new HashMap<>();
     private static final NamespacedKey ITEM_FIRST_SEEN = new NamespacedKey("minenight", "item_first_seen");
     private BukkitTask reconcileTask;
+    private MineNightEntityCleanup entityCleanup;
     private long discoveredByReconcile;
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
     private BukkitTask sweepTask;
@@ -71,13 +72,17 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        migrateEntityCleanup();
         loadOptions();
         Bukkit.getPluginManager().registerEvents(this, core());
+        entityCleanup = new MineNightEntityCleanup(this);
+        entityCleanup.start();
         getLogger().info("MineNightPerformance enabled. Item despawn: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn; " + spawnDespawnTicks / 20 + " seconds at spawn" : "disabled"));
     }
 
     @Override
     public void onDisable() {
+        if (entityCleanup != null) entityCleanup.stop();
         if (sweepTask != null) sweepTask.cancel();
         if (reconcileTask != null) reconcileTask.cancel();
         sweepTask = null;
@@ -85,6 +90,20 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         trackedItems.clear();
         itemFirstSeen.clear();
         recentlyBrokenBlocks.clear();
+    }
+
+    private void migrateEntityCleanup() {
+        if (getConfig().contains("entity-cleanup.migrated", true)) return;
+        java.io.File legacy = new java.io.File(core().getDataFolder(), "entitycleanup/config.yml");
+        if (legacy.isFile()) {
+            var old = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(legacy);
+            for (String key : java.util.List.of("enabled", "on-teleport", "on-disconnect", "on-respawn", "minimum-teleport-distance-blocks", "max-tracked-per-player")) {
+                if (!getConfig().contains("entity-cleanup." + key, true) && old.contains(key, true))
+                    getConfig().set("entity-cleanup." + key, old.get(key));
+            }
+        }
+        getConfig().set("entity-cleanup.migrated", true);
+        saveConfig();
     }
 
     private void loadOptions() {
@@ -341,29 +360,17 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
             sendDropStatus(sender);
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /noblockdrops <on|off|status>"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf drops <on|off|status>"));
             return true;
         }
         if (!args[0].equalsIgnoreCase("on") && !args[0].equalsIgnoreCase("off")) {
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /noblockdrops <on|off|status>"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf drops <on|off|status>"));
             return true;
         }
         blockDropsEnabled = args[0].equalsIgnoreCase("on");
         getConfig().set("block-drops.disabled", blockDropsEnabled);
         saveConfig();
         sendDropStatus(sender);
-        return true;
-    }
-
-    private boolean runNo(CommandSender sender, String[] args) {
-        if (args.length >= 2 && args[0].equalsIgnoreCase("block") && args[1].equalsIgnoreCase("drop")) {
-            return runNoBlockDrops(sender, java.util.Arrays.copyOfRange(args, 2, args.length));
-        }
-        if (sender instanceof Player player && !player.isOp()) {
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>No permission."))));
-            return true;
-        }
-        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /no block drop <on|off|status>"));
         return true;
     }
 
@@ -379,11 +386,11 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
             sendMobStatus(sender);
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /nomobs <on|off|status>"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf mobs <on|off|status>"));
             return true;
         }
         if (!args[0].equalsIgnoreCase("on") && !args[0].equalsIgnoreCase("off")) {
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /nomobs <on|off|status>"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf mobs <on|off|status>"));
             return true;
         }
         noMobsEnabled = args[0].equalsIgnoreCase("on");
@@ -417,9 +424,6 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (command.getName().equalsIgnoreCase("nomobs")) return runNoMobs(sender, args);
-        if (command.getName().equalsIgnoreCase("noblockdrops")) return runNoBlockDrops(sender, args);
-        if (command.getName().equalsIgnoreCase("no")) return runNo(sender, args);
         if (!(sender instanceof Player player) || player.isOp()) {
             if (args.length > 0 && args[0].equalsIgnoreCase("drops")) {
                 return runNoBlockDrops(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
@@ -427,9 +431,15 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             if (args.length > 0 && args[0].equalsIgnoreCase("mobs")) {
                 return runNoMobs(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
             }
+            if (args.length > 0 && args[0].equalsIgnoreCase("optimizer")) {
+                if (core().module("playeroptimizer") instanceof de.minenight.playeroptimizer.MineNightPlayerOptimizer optimizer)
+                    return optimizer.onCommand(sender, command, label, java.util.Arrays.copyOfRange(args, 1, args.length));
+                return true;
+            }
             if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
                 reloadConfig();
                 loadOptions();
+                if (entityCleanup != null) entityCleanup.reload();
                 sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#91B2FF>Configuration reloaded.")));
                 return true;
             }
@@ -443,7 +453,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Item lifetime: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn, " + spawnDespawnTicks / 20 + " seconds within " + Math.sqrt(spawnRadiusSquared) + " blocks of /prac spawn" : "disabled")));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Mob spawning: " + (noMobsEnabled ? "blocked" : "allowed") + " | Spawns blocked: " + blockedMobs));
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Block drops: " + (blockDropsEnabled ? "disabled" : "enabled") + " | Suppressed blocks: " + suppressedBlockDrops));
-            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf [reload|mobs on|mobs off|mobs status|drops on|drops off|drops status]"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf [reload|mobs on|mobs off|mobs status|drops on|drops off|drops status|optimizer [reload]]"));
         } else {
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command."))));
         }

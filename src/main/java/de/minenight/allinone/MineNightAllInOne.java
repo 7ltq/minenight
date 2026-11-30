@@ -19,7 +19,6 @@ public final class MineNightAllInOne extends JavaPlugin {
         register("perms", new de.minenightperms.MineNightPerms());
         register("tab", new de.minenight.tab.MineNightTab());
         register("performance", new de.minenight.performance.MineNightPerformance());
-        register("entitycleanup", new de.minenight.performance.MineNightEntityCleanup());
         register("playeroptimizer", new de.minenight.playeroptimizer.MineNightPlayerOptimizer());
         register("totemsync", new de.minenight.totemsync.MineNightTotemSync());
         register("settings", new de.minenight.settings.MineNightSettings());

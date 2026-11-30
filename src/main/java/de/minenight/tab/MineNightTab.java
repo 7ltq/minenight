@@ -44,11 +44,6 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         saveDefaultConfig();
         removeObsoleteTabMode();
         loadIpPreferences();
-        var ip = getCommand("ip");
-        if (ip != null) {
-            ip.setExecutor(this);
-            ip.setTabCompleter(this);
-        }
         Bukkit.getPluginManager().registerEvents(this, core());
         try{
             Bukkit.getPluginManager().registerEvents(new RealPlayerSuggestions(getLogger()),core());
@@ -307,41 +302,21 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         sentNames.remove(id);
     }
 
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (command.getName().equalsIgnoreCase("ip") && args.length == 1) {
-            return List.of("on", "off").stream().filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
-        }
-        return List.of();
+    public boolean isIpVisible(UUID id) {
+        return !hiddenIp.contains(id);
+    }
+
+    public void setIpVisible(Player player, boolean enabled) {
+        if (enabled) hiddenIp.remove(player.getUniqueId());
+        else hiddenIp.add(player.getUniqueId());
+        getConfig().set("actionbar.hidden-players", hiddenIp.stream().map(UUID::toString).sorted().toList());
+        saveConfig();
+        player.sendActionBar(enabled && getConfig().getBoolean("actionbar.enabled", true)
+                ? parse(getConfig().getString("actionbar.text", "minenight.de")) : Component.empty());
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (command.getName().equalsIgnoreCase("ip")) {
-            if (!(sender instanceof Player player)) {
-                sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Player only."));
-                return true;
-            }
-            UUID id = player.getUniqueId();
-            if (args.length == 0) {
-                player.sendMessage(de.minenight.allinone.MineNightMessages.format("IP display: " + (hiddenIp.contains(id) ? "OFF" : "ON")));
-                player.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Website: ").append(Component.text("https://minenight.de", TextColor.color(0x91B2FF)).clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl("https://minenight.de")))));
-                return true;
-            }
-            if (args.length != 1 || !(args[0].equalsIgnoreCase("on") || args[0].equalsIgnoreCase("off"))) {
-                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /ip <on|off>"));
-                return true;
-            }
-            boolean enabled = args[0].equalsIgnoreCase("on");
-            if (enabled) hiddenIp.remove(id);
-            else hiddenIp.add(id);
-            getConfig().set("actionbar.hidden-players", hiddenIp.stream().map(UUID::toString).sorted().toList());
-            saveConfig();
-            player.sendActionBar(enabled && getConfig().getBoolean("actionbar.enabled", true)
-                    ? parse(getConfig().getString("actionbar.text", "minenight.de")) : Component.empty());
-            player.sendMessage(de.minenight.allinone.MineNightMessages.format("IP display: " + (enabled ? "ON" : "OFF")));
-            return true;
-        }
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
             if (!sender.hasPermission("minenighttab.admin")) {
                 sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("You do not have permission.")));
@@ -355,7 +330,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("MineNightTab configuration reloaded.")));
             return true;
         }
-        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Usage: /minenighttab reload")));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Usage: /mntab reload")));
         return true;
     }
 }

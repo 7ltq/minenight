@@ -23,3 +23,11 @@ commands:
 
 messages:
   no-permission: '<#6685E8>You do not have permission to use this command.'
+
+entity-cleanup:
+  enabled: true
+  on-teleport: true
+  on-disconnect: true
+  on-respawn: true
+  minimum-teleport-distance-blocks: 2
+  max-tracked-per-player: 1024

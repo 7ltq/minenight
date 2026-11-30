@@ -27,7 +27,6 @@ messages:
   expired-receiver: '<#B7C7E8>The teleport request from <white>{player} <#B7C7E8>has expired.'
   offline-before-teleport: '<#6685E8>Teleport failed because a player disconnected.'
   teleport-failed: '<#6685E8>Teleportation failed.'
-  usage-auto: '<#B7C7E8>Usage: <white>/tpauto'
   auto-enabled: '<#91B2FF>Automatic teleport request acceptance enabled.'
   auto-disabled: '<#B7C7E8>Automatic teleport request acceptance disabled.'
   auto-accepted-sender: '<#B7C7E8>{player} automatically accepted your teleport request.'

@@ -52,7 +52,7 @@ public final class MineNightTPA extends de.minenight.allinone.MineNightModule im
             } catch (IllegalArgumentException ignored) {
             }
         }
-        for (String name : List.of("tpa", "tpahere", "tpaccept", "tpadecline", "tpauto")) {
+        for (String name : List.of("tpa", "tpahere", "tpaccept", "tpadecline")) {
             PluginCommand command = getCommand(name);
             if (command != null) command.setExecutor(this);
         }
@@ -74,22 +74,23 @@ public final class MineNightTPA extends de.minenight.allinone.MineNightModule im
             send(sender, "players-only");
             return true;
         }
-        if (de.minenight.tiertest.TierTestModule.locked(player)&&(!(core().module("tiertest") instanceof de.minenight.tiertest.TierTestModule tier)||!tier.isActive(player)||command.getName().equalsIgnoreCase("tpauto"))) { player.sendMessage(de.minenight.allinone.MineNightMessages.format("§cYou are in a tier test.")); return true; }
+        if (de.minenight.tiertest.TierTestModule.locked(player)&&(!(core().module("tiertest") instanceof de.minenight.tiertest.TierTestModule tier)||!tier.isActive(player))) { player.sendMessage(de.minenight.allinone.MineNightMessages.format("§cYou are in a tier test.")); return true; }
         switch (command.getName().toLowerCase()) {
             case "tpa", "tpahere" -> sendRequest(player, args, command.getName().equalsIgnoreCase("tpahere"));
             case "tpaccept" -> answer(player, args, true);
             case "tpadecline" -> answer(player, args, false);
-            case "tpauto" -> toggleAuto(player, args);
             default -> { return false; }
         }
         return true;
     }
 
-    private void toggleAuto(Player player, String[] args) {
-        if (args.length != 0) {
-            send(player, "usage-auto");
-            return;
-        }
+    public boolean isAutoAccept(UUID id) {
+        return autoAccept.contains(id);
+    }
+
+    public void toggleAuto(Player player) {
+        if (de.minenight.tiertest.TierTestModule.locked(player)) return;
+        if (!player.hasPermission("tpaplugin.tpa")) return;
         if (autoAccept.remove(player.getUniqueId())) {
             send(player, "auto-disabled");
         } else {

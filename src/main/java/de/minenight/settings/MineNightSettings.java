@@ -74,7 +74,7 @@ public final class MineNightSettings extends MineNightModule implements Listener
 
     private void open(Player player) {
         SettingsHolder holder = new SettingsHolder();
-        Inventory inv = Bukkit.createInventory(holder, 9, mini.deserialize("<gradient:#4B63C4:#91B2FF><bold>MineNight Settings</bold></gradient>"));
+        Inventory inv = Bukkit.createInventory(holder, 9, mini.deserialize(getConfig().getString("gui.title", "<gradient:#4B63C4:#91B2FF>MineNight Settings</gradient>")));
         holder.inventory = inv;
         refresh(inv, player.getUniqueId());
         player.openInventory(inv);
@@ -87,9 +87,13 @@ public final class MineNightSettings extends MineNightModule implements Listener
         fillerMeta.displayName(Component.empty());
         filler.setItemMeta(fillerMeta);
         for (int slot = 0; slot < inv.getSize(); slot++) inv.setItem(slot, filler);
-        inv.setItem(2, setting(Material.PAPER, "Chat Messages", p.chat(), "Show or hide player chat messages"));
-        inv.setItem(4, setting(Material.ENDER_PEARL, "TPA Requests", p.tpa(), "Allow /tpa requests from other players"));
-        inv.setItem(6, setting(Material.CHORUS_FRUIT, "TPAHere Requests", p.tpahere(), "Allow /tpahere requests from other players"));
+        inv.setItem(0, setting(Material.PAPER, "Chat Messages", p.chat(), "Show or hide player chat messages"));
+        inv.setItem(2, setting(Material.ENDER_PEARL, "TPA Requests", p.tpa(), "Allow /tpa requests from other players"));
+        inv.setItem(4, setting(Material.CHORUS_FRUIT, "TPAHere Requests", p.tpahere(), "Allow /tpahere requests from other players"));
+        if (core().module("tpa") instanceof de.minenight.tpa.MineNightTPA tpa)
+            inv.setItem(6, setting(Material.CLOCK, "Auto Accept TPA", tpa.isAutoAccept(id), "Automatically accept incoming teleport requests"));
+        if (core().module("tab") instanceof de.minenight.tab.MineNightTab tab)
+            inv.setItem(8, setting(Material.NAME_TAG, "Server Address", tab.isIpVisible(id), "Show or hide the server address above your hotbar"));
     }
 
     private ItemStack setting(Material material, String name, boolean enabled, String description) {
@@ -107,18 +111,30 @@ public final class MineNightSettings extends MineNightModule implements Listener
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
         if (event.getClickedInventory() != event.getView().getTopInventory()) return;
+        if (event.getSlot() == 6 && core().module("tpa") instanceof de.minenight.tpa.MineNightTPA tpa) {
+            tpa.toggleAuto(player);
+            refresh(event.getView().getTopInventory(), player.getUniqueId());
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);
+            return;
+        }
+        if (event.getSlot() == 8 && core().module("tab") instanceof de.minenight.tab.MineNightTab tab) {
+            tab.setIpVisible(player, !tab.isIpVisible(player.getUniqueId()));
+            refresh(event.getView().getTopInventory(), player.getUniqueId());
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);
+            return;
+        }
         Preferences old = preferences.getOrDefault(player.getUniqueId(), DEFAULT);
         Preferences next = switch (event.getSlot()) {
-            case 2 -> new Preferences(!old.chat(), old.tpa(), old.tpahere());
-            case 4 -> new Preferences(old.chat(), !old.tpa(), old.tpahere());
-            case 6 -> new Preferences(old.chat(), old.tpa(), !old.tpahere());
+            case 0 -> new Preferences(!old.chat(), old.tpa(), old.tpahere());
+            case 2 -> new Preferences(old.chat(), !old.tpa(), old.tpahere());
+            case 4 -> new Preferences(old.chat(), old.tpa(), !old.tpahere());
             default -> null;
         };
         if (next == null) return;
         preferences.put(player.getUniqueId(), next);
         saveData();
-        if (event.getSlot() == 4 && !next.tpa()) discardRequests(player.getUniqueId(), false);
-        if (event.getSlot() == 6 && !next.tpahere()) discardRequests(player.getUniqueId(), true);
+        if (event.getSlot() == 2 && !next.tpa()) discardRequests(player.getUniqueId(), false);
+        if (event.getSlot() == 4 && !next.tpahere()) discardRequests(player.getUniqueId(), true);
         refresh(event.getView().getTopInventory(), player.getUniqueId());
         player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);
     }
