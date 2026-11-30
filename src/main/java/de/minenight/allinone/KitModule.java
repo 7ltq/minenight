@@ -75,14 +75,10 @@ public final class KitModule extends MineNightModule implements Listener {
 
     @Override public void onEnable() {
         saveDefaultConfig();
-        boolean obsoleteDeathConfig = false;
-        for (String key : List.of("compact-drops", "drop-spread-radius", "totem-delay-seconds", "totem-particles")) {
-            if (getConfig().contains("death." + key, true)) {
-                getConfig().set("death." + key, null);
-                obsoleteDeathConfig = true;
-            }
+        if (getConfig().contains("death", true)) {
+            getConfig().set("death", null);
+            saveConfig();
         }
-        if (obsoleteDeathConfig) saveConfig();
         shulkerKey = new NamespacedKey(core(), "regear_box");
         playerFile = new File(getDataFolder(), "players.yml");
         roomsFile = new File(getDataFolder(), "kitrooms.yml");
@@ -119,19 +115,16 @@ public final class KitModule extends MineNightModule implements Listener {
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
         if (de.minenight.tiertest.TierTestModule.protectedInventory(player)) return;
-        if (getConfig().getBoolean("death.auto-respawn", true)) {
-            UUID playerId = player.getUniqueId();
-            Bukkit.getScheduler().runTaskLater(core(), () -> {
-                Player current = Bukkit.getPlayer(playerId);
-                if (current != null && current.isOnline() && current.isDead()) current.spigot().respawn();
-            }, 20L);
-        }
+        UUID playerId = player.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(core(), () -> {
+            Player current = Bukkit.getPlayer(playerId);
+            if (current != null && current.isOnline() && current.isDead()) current.spigot().respawn();
+        }, 20L);
     }
 
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
     public void onPlayerRespawn(PlayerRespawnEvent event) {
         if (de.minenight.tiertest.TierTestModule.protectedInventory(event.getPlayer())) return;
-        if (!getConfig().getBoolean("death.auto-equip-kit-1", true)) return;
         UUID playerId = event.getPlayer().getUniqueId();
         Bukkit.getScheduler().runTaskLater(core(), () -> {
             Player player = Bukkit.getPlayer(playerId);

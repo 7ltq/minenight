@@ -134,6 +134,12 @@ public final class TierTestModule extends MineNightModule implements Listener {
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        if (getConfig().contains("sounds.winner", true)) {
+            getConfig().set("sounds.winner", null);
+            var sounds = getConfig().getConfigurationSection("sounds");
+            if (sounds != null && sounds.getKeys(false).isEmpty()) getConfig().set("sounds", null);
+            saveConfig();
+        }
         backups = new File(getDataFolder(), "recovery");
         if (!backups.isDirectory() && !backups.mkdirs()) throw new IllegalStateException("Cannot create tier-test recovery directory");
         pauseDirectory=new File(getDataFolder(),"paused-matches");

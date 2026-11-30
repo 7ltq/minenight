@@ -64,7 +64,7 @@ All module files are under `plugins/MineNightAllInOne/`. Existing files are not 
 - Vote totals and announcements still use `votes.yml`. A website integration must read the totals via an authorized server-side integration, not expose arbitrary server files.
 - The void generator and configured void world loading remain available even without the teleport command.
 - The experimental headless-tab pack is no longer built or shipped. If installed separately, remove it from the client or server pack configuration.
-- Normal deaths use vanilla inventory drops, including immediate totem drops. Automatic respawn remains enabled by default after 20 ticks; the automatic kit load is silent. Manual kit loads still use their configured sound. Tier-test inventory recovery, scoring, regear rules and block-drop exemptions remain in place. Obsolete custom death-drop settings are removed on startup.
+- Normal deaths use vanilla inventory drops, including immediate totem drops. Automatic respawn after 20 ticks and silent automatic kit 1 loading are built-in practice behavior, without death-specific settings. Manual kit loads still use their configured sound. Tier-test inventory recovery, scoring, regear rules and block-drop exemptions remain in place. The obsolete death configuration section and tier-test winner sound setting are removed on startup.
 
 ## Additional documentation
 

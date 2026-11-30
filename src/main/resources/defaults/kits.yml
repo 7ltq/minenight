@@ -1,7 +1,3 @@
-death:
-  auto-respawn: true
-  auto-equip-kit-1: true
-
 regear:
   combat-delay-seconds: 10
   whitelist:
