@@ -12,12 +12,14 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Item;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
@@ -25,6 +27,8 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
+import org.bukkit.util.Vector;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.inventory.ClickType;
@@ -49,6 +53,8 @@ public final class KitModule extends MineNightModule implements Listener {
     private static final int[] DECOR_TOP = {0,1,2,3,4,5,6,7,8};
     private static final int[] DECOR_BOTTOM = {36,37,38,39,40,41,42,43,44};
 
+    private record PendingDrops(Location origin, int tick, List<ItemStack> items) {}
+    private final List<PendingDrops> pendingDrops = new ArrayList<>();
     private final Map<UUID, Long> lastHit = new HashMap<>();
     private final Map<UUID, Integer> activeKits = new HashMap<>();
     private NamespacedKey shulkerKey;
@@ -120,6 +126,50 @@ public final class KitModule extends MineNightModule implements Listener {
             Player current = Bukkit.getPlayer(playerId);
             if (current != null && current.isOnline() && current.isDead()) current.spigot().respawn();
         }, 20L);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void rememberDeathDrops(PlayerDeathEvent event) {
+        if (event.getKeepInventory() || event.getDrops().isEmpty()
+                || de.minenight.tiertest.TierTestModule.protectedInventory(event.getEntity())) return;
+        List<ItemStack> items = new ArrayList<>();
+        for (ItemStack stack : event.getDrops()) {
+            if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) items.add(stack.clone());
+        }
+        if (items.isEmpty()) return;
+        Location origin = event.getEntity().getEyeLocation().subtract(0, 0.3, 0);
+        PendingDrops pending = new PendingDrops(origin, Bukkit.getCurrentTick(), items);
+        pendingDrops.add(pending);
+        Bukkit.getScheduler().runTask(core(), () -> pendingDrops.remove(pending));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void compactDeathDrop(ItemSpawnEvent event) {
+        Item item = event.getEntity();
+        if (pendingDrops.isEmpty() || item.getThrower() != null || item.getOwner() != null) return;
+        Location location = item.getLocation();
+        int tick = Bukkit.getCurrentTick();
+        for (var iterator = pendingDrops.iterator(); iterator.hasNext();) {
+            PendingDrops pending = iterator.next();
+            if (pending.tick() != tick || !matchesDeathDropPosition(pending.origin(), location)) continue;
+            int index = pending.items().indexOf(item.getItemStack());
+            if (index < 0) continue;
+            item.setVelocity(compactDeathVelocity(item.getVelocity()));
+            pending.items().remove(index);
+            if (pending.items().isEmpty()) iterator.remove();
+            return;
+        }
+    }
+
+    static boolean matchesDeathDropPosition(Location origin, Location actual) {
+        return java.util.Objects.equals(origin.getWorld(), actual.getWorld())
+                && Math.abs(origin.getX() - actual.getX()) < 0.001
+                && Math.abs(origin.getZ() - actual.getZ()) < 0.001
+                && Math.abs(origin.getY() - actual.getY()) < 0.05;
+    }
+
+    static Vector compactDeathVelocity(Vector velocity) {
+        return new Vector(velocity.getX() * 0.75, velocity.getY(), velocity.getZ() * 0.75);
     }
 
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
