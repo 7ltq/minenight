@@ -37,9 +37,21 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     private final Map<UUID,Setup> drafts=new HashMap<>();
     private Setup active;
     private final Map<org.bukkit.Location,org.bukkit.block.BlockState> placed=new LinkedHashMap<>();
-    private boolean manualBorder;
+    private boolean manualBorder, eventFinished;
     private void equip(Player p){if(!ledger.contains("kit.storage"))return;p.getInventory().setStorageContents(items("kit.storage",36));p.getInventory().setArmorContents(items("kit.armor",4));p.getInventory().setItemInOffHand(ledger.getItemStack("kit.offhand",new ItemStack(Material.AIR)));p.getEnderChest().clear();}
-    private void cleanPlaced(){if(arena==null||phase==Phase.DROPPING)return;for(var entry:placed.entrySet()){var l=entry.getKey();if(l.getWorld()==arena&&arena.isChunkLoaded(l.getBlockX()>>4,l.getBlockZ()>>4))entry.getValue().update(true,false);}placed.entrySet().removeIf(e->arena.isChunkLoaded(e.getKey().getBlockX()>>4,e.getKey().getBlockZ()>>4));}
+    private BukkitTask cleanupTask;
+    private void cleanPlaced(){
+        if(arena==null||phase==Phase.DROPPING||cleanupTask!=null||placed.isEmpty())return;
+        World world=arena;
+        cleanupTask=Bukkit.getScheduler().runTaskTimer(core(),()->{
+            if(arena!=world||phase==Phase.DROPPING||placed.isEmpty()){cleanupTask.cancel();cleanupTask=null;return;}
+            long deadline=System.nanoTime()+8_000_000L;
+            var iterator=placed.entrySet().iterator();
+            for(int n=0;n<512&&iterator.hasNext()&&(n==0||System.nanoTime()<deadline);n++){
+                var entry=iterator.next();entry.getValue().update(true,false);iterator.remove();
+            }
+        },1L,1L);
+    }
     private void setBorder(double size,long time){if(arena==null||phase==Phase.DROPPING)return;manualBorder=true;arena.getWorldBorder().setSize(size,time);}
     private org.bukkit.boss.BossBar countdownBar;
     private Setup defaults(String biome,int wait){return new Setup(biome,wait,setting("max-players",32,2,100),350,setting("border-end",20,5,39),setting("shrink-after",60,0,3600),setting("shrink-seconds",300,1,3600),true,false);}
@@ -98,7 +110,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         if(!Bukkit.getPluginManager().isPluginEnabled("SingleBiomePlus")){tell(s,"SingleBiomePlus is unavailable.");return false;}
         host=owner==null?null:owner.getUniqueId();biome=type;seconds=wait;phase=Phase.JOINING;
         if(owner!=null&&!admin(s)){int old=ledger.getInt(quotaPath);ledger.set(quotaPath,old+1);if(!saveLedger()){ledger.set(quotaPath,old);phase=Phase.IDLE;host=null;tell(s,"Could not save event quota.");return false;}}
-        active=setup;soloTest=setup.solo();manualBorder=false;placed.clear();
+        active=setup;soloTest=setup.solo();manualBorder=false;eventFinished=false;placed.clear();
         try{prepareArena();}catch(Exception e){getLogger().warning("Event preparation failed: "+e);finish(false);tell(s,"Unable to create event map.");return false;}
         countdownBar=Bukkit.createBossBar("Event starts in "+seconds+"s",org.bukkit.boss.BarColor.BLUE,org.bukkit.boss.BarStyle.SOLID);
         if(soloTest&&owner!=null){join(owner);if(joined.isEmpty()){finish(false);return false;}return true;}
@@ -168,7 +180,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     }
     private Location safe(){
         if(arena==null)return null;
-        var rng=ThreadLocalRandom.current();int radius=Math.max(2,(int)(arena.getWorldBorder().getSize()/2)-3);
+        var rng=ThreadLocalRandom.current();int radius=Math.max(0,(int)(arena.getWorldBorder().getSize()/2)-2);
         Location c=arena.getWorldBorder().getCenter();
         for(int i=0;i<60;i++){
             int x=c.getBlockX()+rng.nextInt(-radius,radius+1),z=c.getBlockZ()+rng.nextInt(-radius,radius+1);
@@ -229,13 +241,14 @@ public final class MineNightEvents extends MineNightModule implements Listener {
             elapsed++;
             if(!manualBorder&&active.autoShrink()&&elapsed==Math.max(1,active.shrinkAfter()))
                 arena.getWorldBorder().setSize(active.endBorder(),active.shrinkSeconds());
-            if(!soloTest&&alive.size()<=1){phase=Phase.PAUSED;arena.setPVP(false);if(alive.size()==1)announce(Bukkit.getOfflinePlayer(alive.iterator().next()).getName()+" won the event!");else announce("Event finished.");tellParticipantsEnd();return;}
+            if(!soloTest&&alive.size()<=1){eventFinished=true;phase=Phase.PAUSED;arena.setPVP(false);if(alive.size()==1)announce(Bukkit.getOfflinePlayer(alive.iterator().next()).getName()+" won the event!");else announce("Event finished.");tellParticipantsEnd();return;}
             if(soloTest&&joined.isEmpty()){finish(false);return;}
         }
         for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null)updateBoard(p);}
     }
     private void tellParticipantsEnd(){for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null)tell(p,"Event finished. Use /event leave to return to spawn.");}}
     private void finish(boolean winner){
+        if(cleanupTask!=null){cleanupTask.cancel();cleanupTask=null;}
         placed.clear();
         clearCountdown();
         if(dropTask!=null){dropTask.cancel();dropTask=null;}
@@ -427,7 +440,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
                 case "startforce" -> start();
                 case "stopevent" -> finish(false);
                 case "pauseevent" -> {if(phase==Phase.RUNNING){phase=Phase.PAUSED;pausedTarget=arena.getWorldBorder().getSize();arena.getWorldBorder().setSize(pausedTarget);arena.setPVP(false);} }
-                case "resumeevent" -> {if(phase==Phase.PAUSED){phase=Phase.RUNNING;arena.setPVP(true);if(active.autoShrink()&&elapsed>=active.shrinkAfter())arena.getWorldBorder().setSize(active.endBorder(),active.shrinkSeconds());}}
+                case "resumeevent" -> {if(phase==Phase.PAUSED&&!eventFinished){phase=Phase.RUNNING;arena.setPVP(true);if(active.autoShrink()&&elapsed>=active.shrinkAfter())arena.getWorldBorder().setSize(active.endBorder(),active.shrinkSeconds());}}
                 case "border" -> {if(arena==null||a.length!=2)return false;double size=Double.parseDouble(a[0]);long time=Long.parseLong(a[1]);if(!Double.isFinite(size)||size<5||size>500||time<0||time>3600)return false;setBorder(size,time);}
                 case "rekit" -> tell(s,"Manual rekit is disabled during events.");
                 case "drop" -> {if(a.length!=1||!Set.of("deepslate","bedrock").contains(a[0]))return false;drop(s,a[0].equals("bedrock"));}
