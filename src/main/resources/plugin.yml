@@ -14,8 +14,10 @@ softdepend:
 - Votifier
 - NuVotifier
 commands:
+  drop:
+    usage: /drop <deepslate|bedrock>
   event:
-    usage: /event [leave|create|rekit]
+    usage: /event [leave|create]
   eventsettings:
     usage: /eventsettings
   startevent:
