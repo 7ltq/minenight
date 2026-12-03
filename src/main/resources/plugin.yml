@@ -175,7 +175,7 @@ commands:
     permission: minenight.links.use
   rtp:
     description: Random teleport to Plains by default, or select a biome
-    usage: /rtp [plains|snow|desert|mushroom|badlands]
+    usage: /rtp [plains|snow|desert|mushroom|badlands|cherry]
     permission: minenightrtp.use
   rtpgui:
     description: Open the 3-row RTP world selection GUI

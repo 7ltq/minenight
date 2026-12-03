@@ -35,13 +35,14 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class MineNightRTP extends de.minenight.allinone.MineNightModule implements Listener, CommandExecutor, TabCompleter {
-    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands");
+    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "cherry");
     private static final java.util.Map<String, String> GENERATED_WORLD_NAMES = java.util.Map.of(
             "plain", "plains_world",
             "snow", "snow_world",
             "desert", "desert_world",
             "mushroom", "mushroom_world",
-            "badlands", "badlands_world"
+            "badlands", "badlands_world",
+            "cherry", "cherry_world"
     );
     private final MiniMessage mm = MiniMessage.miniMessage();
     private final Set<UUID> inProgress = new HashSet<>();
@@ -68,7 +69,8 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
                 "snow", "snow_world",
                 "desert", "desert_world",
                 "mushroom", "mushroom_world",
-                "badlands", "badlands_world"
+                "badlands", "badlands_world",
+            "cherry", "cherry_world"
         );
         boolean changed = false;
         for (var entry : legacy.entrySet()) {
@@ -163,7 +165,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!command.getName().equalsIgnoreCase("rtp") || args.length != 1 || !sender.hasPermission("minenightrtp.use")) return List.of();
         String prefix = args[0].toLowerCase(Locale.ROOT);
-        return List.of("plains", "snow", "desert", "mushroom", "badlands")
+        return List.of("plains", "snow", "desert", "mushroom", "badlands", "cherry")
                 .stream().filter(b -> b.startsWith(prefix)).toList();
     }
 
@@ -484,6 +486,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "desert" -> 13;
             case "mushroom" -> 15;
             case "badlands" -> 16;
+            case "cherry" -> 22;
             default -> 22;
         };
     }
@@ -495,6 +498,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "desert" -> "SAND";
             case "mushroom" -> "MYCELIUM";
             case "badlands" -> "RED_SAND";
+            case "cherry" -> "CHERRY_SAPLING";
             default -> "GRASS_BLOCK";
         };
     }
@@ -506,6 +510,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "desert" -> "Desert";
             case "mushroom" -> "Mushroom";
             case "badlands" -> "Badlands";
+            case "cherry" -> "Cherry";
             default -> "Plains";
         };
     }

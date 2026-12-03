@@ -31,8 +31,8 @@ import net.kyori.adventure.text.Component;
 
 public final class TierTestModule extends MineNightModule implements Listener {
     private enum Stage { TYPE, KIT, BIOME, READY, SEARCHING, COUNTDOWN, ACTIVE, REVIEW, PAUSED, SUSPENDED, END }
-    private static final List<String> BIOMES = List.of("plain", "desert", "snow", "mushroom", "badlands");
-    private static final List<Material> ICONS = List.of(Material.GRASS_BLOCK, Material.SAND, Material.SNOW_BLOCK, Material.MYCELIUM, Material.RED_SAND);
+    private static final List<String> BIOMES = List.of("plain", "desert", "snow", "mushroom", "badlands", "cherry");
+    private static final List<Material> ICONS = List.of(Material.GRASS_BLOCK, Material.SAND, Material.SNOW_BLOCK, Material.MYCELIUM, Material.RED_SAND, Material.CHERRY_SAPLING);
     private final Map<UUID, Invite> invites = new HashMap<>();
     private final Set<UUID> kitEditing = new HashSet<>();
     private final Map<UUID, Match> roundDrops = new HashMap<>();

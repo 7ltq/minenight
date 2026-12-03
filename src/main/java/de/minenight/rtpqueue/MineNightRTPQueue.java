@@ -33,13 +33,14 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModule implements Listener, CommandExecutor {
     private static final String DUEL_TAG = "minenight_rtpq_duel";
-    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands");
+    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "cherry");
     private static final Map<String, String> GENERATED_WORLD_NAMES = Map.of(
             "plain", "plains_world",
             "snow", "snow_world",
             "desert", "desert_world",
             "mushroom", "mushroom_world",
-            "badlands", "badlands_world"
+            "badlands", "badlands_world",
+            "cherry", "cherry_world"
     );
     private final MiniMessage mini = MiniMessage.miniMessage();
     private final ArrayDeque<UUID> waiting = new ArrayDeque<>();
@@ -66,7 +67,8 @@ public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModu
                 "snow", "snow_world",
                 "desert", "desert_world",
                 "mushroom", "mushroom_world",
-                "badlands", "badlands_world"
+                "badlands", "badlands_world",
+            "cherry", "cherry_world"
         );
         boolean changed = false;
         for (var entry : legacy.entrySet()) {

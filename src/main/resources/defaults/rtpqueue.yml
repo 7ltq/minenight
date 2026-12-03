@@ -13,6 +13,7 @@ worlds:
   desert: desert_world
   mushroom: mushroom_world
   badlands: badlands_world
+  cherry: cherry_world
 messages:
   queued: '<#B7C7E8>Searching for a PvP opponent... <#8298C4>(/rtpq to leave)'
   left: '<#B7C7E8>You left the queue.'
