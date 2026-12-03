@@ -1,0 +1,6 @@
+join-seconds: 60
+max-players: 32
+border-start: 200
+border-end: 20
+shrink-after: 60
+shrink-seconds: 300

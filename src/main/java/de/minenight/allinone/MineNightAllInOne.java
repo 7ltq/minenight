@@ -43,6 +43,7 @@ public final class MineNightAllInOne extends JavaPlugin implements Listener {
         register("restart", new RestartModule());
         register("screenshare", new ScreenshareModule());
         register("tiertest", new de.minenight.tiertest.TierTestModule());
+        register("events", new de.minenight.events.MineNightEvents());
         if (getServer().getPluginManager().isPluginEnabled("WorldEdit") ||
                 getServer().getPluginManager().isPluginEnabled("FastAsyncWorldEdit")) {
             try {

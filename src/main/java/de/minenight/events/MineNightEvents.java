@@ -1,0 +1,297 @@
+package de.minenight.events;
+
+import de.minenight.allinone.*;
+import de.minenight.tiertest.TierTestModule;
+import org.bukkit.*;
+import org.bukkit.command.*;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.player.*;
+import org.bukkit.event.entity.*;
+import org.bukkit.event.block.*;
+import org.bukkit.event.inventory.*;
+import org.bukkit.inventory.*;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.scoreboard.*;
+import org.bukkit.scheduler.BukkitTask;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.io.File;
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+public final class MineNightEvents extends MineNightModule implements Listener {
+    private static final List<String> BIOMES=List.of("plains","snow","desert","mushroom","badlands","cherry");
+    private static final List<Material> ICONS=List.of(Material.GRASS_BLOCK,Material.SNOW_BLOCK,Material.SAND,Material.MYCELIUM,Material.RED_SAND,Material.CHERRY_SAPLING);
+    private static final Set<String> COMMANDS=Set.of("event","eventsettings","startevent","startforce","stopevent","pauseevent","resumeevent","eventstatus","border","rekit","revive","reviveall");
+    private enum Phase { IDLE, JOINING, STARTING, RUNNING, PAUSED }
+    private Phase phase=Phase.IDLE;
+    private World arena;
+    private String biome="";
+    private UUID host;
+    private int seconds, elapsed, deaths;
+    private double pausedTarget;
+    private boolean rekit;
+    private BukkitTask ticker;
+    private final Set<UUID> joined=new LinkedHashSet<>(), alive=new HashSet<>(), internal=new HashSet<>();
+    private final Map<UUID,Integer> kills=new HashMap<>();
+    private final Map<UUID,Scoreboard> boards=new HashMap<>(), previousBoards=new HashMap<>();
+    private YamlConfiguration ledger;
+    private File ledgerFile;
+
+    public static boolean locked(Player p) {
+        var core=MineNightAllInOne.instance();
+        return core!=null && core.module("events") instanceof MineNightEvents e && e.joined.contains(p.getUniqueId());
+    }
+    private void tell(CommandSender s,String msg){s.sendMessage(MineNightMessages.format(msg));}
+    private void announce(String msg){for(Player p:Bukkit.getOnlinePlayers())tell(p,msg);}
+    private int setting(String key,int def,int min,int max){return Math.max(min,Math.min(max,getConfig().getInt(key,def)));}
+    @Override public void onEnable(){
+        saveDefaultConfig();
+        ledgerFile=new File(getDataFolder(),"event-ledger.yml");
+        ledger=YamlConfiguration.loadConfiguration(ledgerFile);
+        for(String name:COMMANDS){var c=getCommand(name);if(c!=null){c.setExecutor(this);c.setTabCompleter(this);}}
+        Bukkit.getPluginManager().registerEvents(this,core());
+        ticker=Bukkit.getScheduler().runTaskTimer(core(),this::tick,20L,20L);
+    }
+    private boolean saveLedger(){
+        try{
+            getDataFolder().mkdirs();
+            var temp=java.nio.file.Files.createTempFile(getDataFolder().toPath(),"event-", ".yml");
+            try{ledger.save(temp.toFile());java.nio.file.Files.move(temp,ledgerFile.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING,java.nio.file.StandardCopyOption.ATOMIC_MOVE);}
+            finally{java.nio.file.Files.deleteIfExists(temp);}
+            return true;
+        }catch(Exception e){getLogger().severe("Event ledger write failed: "+e);return false;}
+    }
+    private boolean admin(CommandSender s){return s.hasPermission("minenight.events.admin");}
+    private boolean control(CommandSender s){return admin(s)||(s instanceof Player p&&p.getUniqueId().equals(host));}
+    private int quota(Player p){
+        if(admin(p))return Integer.MAX_VALUE;
+        var perms=de.minenightperms.MineNightPerms.getInstance();
+        if(perms==null)return 0;
+        String group=perms.getPlayerDataManager().getPlayerData(p.getUniqueId()).getGroupName();
+        if(perms.getTebexRanks()!=null)group=perms.getTebexRanks().effectiveGroup(p.getUniqueId(),group);
+        return group.equalsIgnoreCase("mvp")?2:group.equalsIgnoreCase("vip")?1:0;
+    }
+    private boolean create(CommandSender s,String type,int wait){
+        if(phase!=Phase.IDLE){tell(s,"An event is already active.");return false;}
+        if(!BIOMES.contains(type)){tell(s,"Unknown biome.");return false;}
+        Player owner=s instanceof Player p?p:null;
+        String quotaPath=owner==null?"": "quota."+LocalDate.now(ZoneId.of("Europe/Berlin"))+"."+owner.getUniqueId();
+        if(!admin(s)&&(owner==null||quota(owner)<=ledger.getInt(quotaPath))){tell(s,"Your daily event limit has been reached.");return false;}
+        if(!Bukkit.getPluginManager().isPluginEnabled("SingleBiomePlus")){tell(s,"SingleBiomePlus is unavailable.");return false;}
+        host=owner==null?null:owner.getUniqueId();biome=type;seconds=wait;phase=Phase.JOINING;
+        if(owner!=null&&!admin(s)){int old=ledger.getInt(quotaPath);ledger.set(quotaPath,old+1);if(!saveLedger()){ledger.set(quotaPath,old);phase=Phase.IDLE;host=null;tell(s,"Could not save event quota.");return false;}}
+        announce("A "+type+" solo event starts in "+seconds+" seconds. Click to join or use /event.");
+        for(Player p:Bukkit.getOnlinePlayers())p.sendMessage(net.kyori.adventure.text.Component.text("[Join Event]").color(net.kyori.adventure.text.format.NamedTextColor.AQUA).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/event")));
+        return true;
+    }
+    private String key(UUID id){return "restore."+id;}
+    private boolean backup(Player p){
+        String k=key(p.getUniqueId());
+        if(ledger.contains(k))return false;
+        ledger.set(k+".storage",Arrays.asList(p.getInventory().getStorageContents()));
+        ledger.set(k+".armor",Arrays.asList(p.getInventory().getArmorContents()));
+        ledger.set(k+".offhand",p.getInventory().getItemInOffHand());
+        ledger.set(k+".ender",Arrays.asList(p.getEnderChest().getContents()));
+        ledger.set(k+".mode",p.getGameMode().name());
+        ledger.set(k+".location",p.getLocation());
+        ledger.set(k+".health",p.getHealth());ledger.set(k+".food",p.getFoodLevel());
+        ledger.set(k+".exp",p.getExp());ledger.set(k+".level",p.getLevel());
+        if(saveLedger())return true;ledger.set(k,null);return false;
+    }
+    private ItemStack[] items(String path,int size){
+        var list=ledger.getList(path,List.of());ItemStack[] result=new ItemStack[size];
+        for(int i=0;i<Math.min(size,list.size());i++)if(list.get(i) instanceof ItemStack item)result[i]=item.clone();
+        return result;
+    }
+    private boolean teleport(Player p,Location loc){
+        internal.add(p.getUniqueId());try{return p.teleport(loc);}finally{internal.remove(p.getUniqueId());}
+    }
+    private Location lobby(){
+        return core().module("spawn") instanceof de.minenight.pracspawn.MineNightPracticeSpawn s?s.spawn():null;
+    }
+    private void restore(Player p){
+        UUID id=p.getUniqueId();String k=key(id);
+        if(!ledger.contains(k)||p.isDead())return;
+        Location dest=lobby();if(dest==null)dest=ledger.getLocation(k+".location");
+        if(dest==null||dest.getWorld()==null||!teleport(p,dest))return;
+        p.getInventory().setStorageContents(items(k+".storage",36));
+        p.getInventory().setArmorContents(items(k+".armor",4));
+        p.getInventory().setItemInOffHand(ledger.getItemStack(k+".offhand"));
+        p.getEnderChest().setContents(items(k+".ender",27));
+        p.setGameMode(GameMode.valueOf(ledger.getString(k+".mode","SURVIVAL")));
+        p.setHealth(Math.max(1,Math.min(p.getMaxHealth(),ledger.getDouble(k+".health",20))));
+        p.setFoodLevel(ledger.getInt(k+".food",20));p.setLevel(ledger.getInt(k+".level"));p.setExp((float)ledger.getDouble(k+".exp"));
+        Scoreboard previous=previousBoards.remove(id);if(previous!=null)p.setScoreboard(previous);
+        else if(boards.containsKey(id))p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
+        boards.remove(id);
+        var saved=ledger.getConfigurationSection(k);var values=saved==null?Map.<String,Object>of():saved.getValues(true);
+        ledger.set(k,null);if(!saveLedger())for(var entry:values.entrySet())if(!(entry.getValue() instanceof org.bukkit.configuration.ConfigurationSection))ledger.set(k+"."+entry.getKey(),entry.getValue());
+    }
+    private void join(Player p){
+        UUID id=p.getUniqueId();
+        if(phase!=Phase.JOINING){tell(p,"No event is open for joining.");return;}
+        if(joined.contains(id)){tell(p,"You have already joined.");return;}
+        if(TierTestModule.locked(p)||(core().module("rtpqueue") instanceof de.minenight.rtpqueue.MineNightRTPQueue q&&q.isBusy(id))||(core().module("rtp") instanceof de.minenight.rtp.MineNightRTP r&&r.isSearching(id))){tell(p,"Finish your current match first.");return;}
+        if(joined.size()>=setting("max-players",32,2,100)){tell(p,"The event is full.");return;}
+        joined.add(id);tell(p,"Joined the event. Starting in "+seconds+" seconds.");
+    }
+    private Location safe(){
+        if(arena==null)return null;
+        var rng=ThreadLocalRandom.current();int radius=Math.max(2,(int)(arena.getWorldBorder().getSize()/2)-3);
+        Location c=arena.getWorldBorder().getCenter();
+        for(int i=0;i<60;i++){
+            int x=c.getBlockX()+rng.nextInt(-radius,radius+1),z=c.getBlockZ()+rng.nextInt(-radius,radius+1);
+            int y=arena.getHighestBlockYAt(x,z,HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            Material floor=arena.getBlockAt(x,y,z).getType();
+            if(!Set.of(Material.GRASS_BLOCK,Material.SAND,Material.RED_SAND,Material.SNOW_BLOCK,Material.MYCELIUM,Material.DIRT,Material.STONE,Material.TERRACOTTA).contains(floor))continue;
+            if(arena.getBlockAt(x,y+1,z).isPassable()&&arena.getBlockAt(x,y+2,z).isPassable())return new Location(arena,x+.5,y+1,z+.5);
+        }return null;
+    }
+    private void start(){
+        if(phase!=Phase.JOINING)return;
+        joined.removeIf(id->Bukkit.getPlayer(id)==null);
+        if(joined.size()<2){announce("Event cancelled: not enough players.");finish(false);return;}
+        phase=Phase.STARTING;
+        try{
+            String name="minenight_event_"+UUID.randomUUID().toString().replace("-","");
+            var plugin=Bukkit.getPluginManager().getPlugin("SingleBiomePlus");
+            var generator=plugin==null?null:plugin.getDefaultWorldGenerator(name,biome);
+            if(generator==null)throw new IllegalStateException("SingleBiomePlus generator not found");
+            arena=Bukkit.createWorld(new WorldCreator(name).generator(generator).generateStructures(false));
+            if(arena==null)throw new IllegalStateException("Event world creation failed");
+            arena.setPVP(false);arena.setStorm(false);arena.setThundering(false);
+            var border=arena.getWorldBorder();border.setCenter(0,0);border.setSize(setting("border-start",200,40,500));border.setDamageAmount(1);border.setDamageBuffer(0);
+            for(UUID id:new ArrayList<>(joined)){
+                Player p=Bukkit.getPlayer(id);if(p==null){joined.remove(id);continue;}
+                Location pos=safe();if(pos==null||!backup(p)){joined.remove(id);tell(p,"Unable to prepare your event entry.");continue;}
+                previousBoards.put(id,p.getScoreboard());
+                if(!teleport(p,pos)){joined.remove(id);restore(p);continue;}
+                p.setGameMode(GameMode.SURVIVAL);p.setHealth(p.getMaxHealth());p.setFoodLevel(20);
+                alive.add(id);kills.put(id,0);updateBoard(p);
+            }
+            if(alive.size()<2){finish(false);return;}
+            phase=Phase.RUNNING;elapsed=0;deaths=0;rekit=false;arena.setPVP(true);
+            announce("The event has started!");
+        }catch(Exception e){getLogger().warning("Event start failed: "+e);finish(false);}
+    }
+    private void updateBoard(Player p){
+        UUID id=p.getUniqueId();
+        Scoreboard board=boards.computeIfAbsent(id,k->{
+            var b=Bukkit.getScoreboardManager().getNewScoreboard();
+            var o=b.registerNewObjective("mn_event","dummy","§9§lMineNight");o.setDisplaySlot(DisplaySlot.SIDEBAR);
+            for(int i=0;i<3;i++){String entry="§"+i;var team=b.registerNewTeam("line"+i);team.addEntry(entry);o.getScore(entry).setScore(3-i);}
+            return b;
+        });
+        board.getTeam("line0").setPrefix("§fKills: §9"+kills.getOrDefault(id,0));
+        board.getTeam("line1").setPrefix("§fBorder: §9"+Math.round(arena.getWorldBorder().getSize()));
+        board.getTeam("line2").setPrefix("§fAlive: §9"+alive.size());
+        if(p.getScoreboard()!=board)p.setScoreboard(board);
+    }
+    private void tick(){
+        if(phase==Phase.JOINING){if(--seconds<=0)start();else if(seconds==30||seconds==10||seconds<=5)announce("Event starts in "+seconds+" seconds. /event");}
+        if(arena==null)return;
+        if(phase==Phase.RUNNING){
+            elapsed++;
+            if(elapsed==setting("shrink-after",60,0,3600)||elapsed==1&&getConfig().getInt("shrink-after",60)==0)
+                arena.getWorldBorder().setSize(setting("border-end",20,5,39),setting("shrink-seconds",300,1,3600));
+            if(alive.size()<=1){finish(true);return;}
+        }
+        for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null)updateBoard(p);}
+    }
+    private void finish(boolean winner){
+        if(winner&&alive.size()==1){UUID id=alive.iterator().next();announce(Bukkit.getOfflinePlayer(id).getName()+" won the event!");}
+        phase=Phase.IDLE;
+        for(UUID id:new ArrayList<>(joined)){Player p=Bukkit.getPlayer(id);if(p!=null){if(p.isDead())p.spigot().respawn();restore(p);}}
+        joined.clear();alive.clear();kills.clear();host=null;seconds=0;
+        World old=arena;arena=null;
+        if(old!=null){
+            if(old.getPlayers().isEmpty())Bukkit.unloadWorld(old,false);
+            else getLogger().warning("Event world still occupied; leaving it loaded: "+old.getName());
+        }
+    }
+    @Override public void onDisable(){if(ticker!=null)ticker.cancel();finish(false);}
+    @EventHandler(priority=EventPriority.HIGHEST) public void death(PlayerDeathEvent e){
+        Player p=e.getEntity();UUID id=p.getUniqueId();
+        if(arena==null||!p.getWorld().equals(arena)||!joined.contains(id))return;
+        if(alive.remove(id)){deaths++;Player k=p.getKiller();if(k!=null&&alive.contains(k.getUniqueId()))kills.merge(k.getUniqueId(),1,Integer::sum);}
+        e.getDrops().clear();e.setDroppedExp(0);e.setKeepInventory(true);e.setKeepLevel(true);
+        Bukkit.getScheduler().runTaskLater(core(),()->{if(p.isOnline()&&p.isDead())p.spigot().respawn();},2L);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void respawn(PlayerRespawnEvent e){
+        Player p=e.getPlayer();UUID id=p.getUniqueId();if(!ledger.contains(key(id)))return;
+        if(arena!=null&&joined.contains(id)){e.setRespawnLocation(arena.getSpawnLocation());Bukkit.getScheduler().runTask(core(),()->{if(joined.contains(id)&&!alive.contains(id))p.setGameMode(GameMode.SPECTATOR);});}
+        else {Location l=lobby();if(l!=null)e.setRespawnLocation(l);Bukkit.getScheduler().runTask(core(),()->restore(p));}
+    }
+    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();if(joined.remove(id)){alive.remove(id);restore(e.getPlayer());}}
+    @EventHandler(priority=EventPriority.MONITOR) public void login(PlayerJoinEvent e){Bukkit.getScheduler().runTaskLater(core(),()->{if(e.getPlayer().isOnline()&&ledger.contains(key(e.getPlayer().getUniqueId())))restore(e.getPlayer());},10L);}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void teleportEvent(PlayerTeleportEvent e){
+        UUID id=e.getPlayer().getUniqueId();if(internal.contains(id)||arena==null)return;
+        if(joined.contains(id)&&ledger.contains(key(id))&&e.getTo()!=null&&!arena.equals(e.getTo().getWorld()))e.setCancelled(true);
+        if(!joined.contains(id)&&e.getTo()!=null&&arena.equals(e.getTo().getWorld()))e.setCancelled(true);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void damage(EntityDamageEvent e){if(arena!=null&&arena.equals(e.getEntity().getWorld())&&phase!=Phase.RUNNING)e.setCancelled(true);}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void place(BlockPlaceEvent e){if(arena!=null&&arena.equals(e.getBlock().getWorld())&&phase!=Phase.RUNNING)e.setCancelled(true);}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void breakBlock(BlockBreakEvent e){if(arena!=null&&arena.equals(e.getBlock().getWorld())&&phase!=Phase.RUNNING)e.setCancelled(true);}
+    @EventHandler(priority=EventPriority.LOWEST,ignoreCancelled=true) public void command(PlayerCommandPreprocessEvent e){
+        UUID id=e.getPlayer().getUniqueId();if(!joined.contains(id)||!ledger.contains(key(id)))return;
+        String name=e.getMessage().substring(1).split(" ")[0].toLowerCase(Locale.ROOT);
+        if(!COMMANDS.contains(name)&&!Set.of("msg","tell","w","r","discord").contains(name)){e.setCancelled(true);tell(e.getPlayer(),"Leave the event before using this command.");}
+    }
+    private void revive(CommandSender s,Player p){
+        if(phase!=Phase.RUNNING||p==null||!joined.contains(p.getUniqueId())||alive.contains(p.getUniqueId())){tell(s,"That player cannot be revived.");return;}
+        Location loc=safe();if(loc==null||!teleport(p,loc)){tell(s,"No safe revive location.");return;}
+        p.setGameMode(GameMode.SURVIVAL);p.setHealth(p.getMaxHealth());p.setFoodLevel(20);p.setNoDamageTicks(100);alive.add(p.getUniqueId());
+        tell(p,"You have been revived.");
+    }
+    private void menu(Player p){
+        Inventory inv=Bukkit.createInventory(new Menu(),27,"MineNight Events");
+        for(int i=0;i<BIOMES.size();i++){ItemStack item=new ItemStack(ICONS.get(i));ItemMeta meta=item.getItemMeta();meta.setDisplayName("§b"+BIOMES.get(i));item.setItemMeta(meta);inv.setItem(10+i,item);}
+        p.openInventory(inv);
+    }
+    private static class Menu implements InventoryHolder{public Inventory getInventory(){return null;}}
+    @EventHandler public void click(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof Menu))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p))return;int i=e.getRawSlot()-10;if(i>=0&&i<BIOMES.size()){p.closeInventory();create(p,BIOMES.get(i),setting("join-seconds",60,10,600));}}
+    @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Menu)e.setCancelled(true);}
+    @Override public boolean onCommand(CommandSender s,Command cmd,String label,String[] a){
+        String n=cmd.getName();
+        if(n.equals("event")){
+            if(!(s instanceof Player p))return true;
+            if(a.length==0){join(p);return true;}
+            if(a[0].equalsIgnoreCase("leave")){UUID id=p.getUniqueId();if(joined.remove(id)){alive.remove(id);restore(p);tell(p,"Left the event.");}return true;}
+            if(a[0].equalsIgnoreCase("create")){if(quota(p)<=0){tell(p,"VIP or MVP is required to host events.");return true;}menu(p);return true;}
+            if(a[0].equalsIgnoreCase("rekit")&&rekit&&alive.contains(p.getUniqueId())&&a.length==2&&a[1].matches("[1-9]")){
+                if(core().module("kits") instanceof KitModule k)k.snapshotForTierTest(p.getUniqueId(),Integer.parseInt(a[1])).ifPresentOrElse(kit->{p.getInventory().setStorageContents(kit.storage());p.getInventory().setArmorContents(kit.armor());p.getInventory().setItemInOffHand(kit.offhand());tell(p,"Kit loaded.");},()->tell(p,"Kit not found."));return true;}
+            return false;
+        }
+        if(n.equals("eventsettings")){if(s instanceof Player p&&quota(p)>0)menu(p);else tell(s,"No permission.");return true;}
+        if(n.equals("eventstatus")){tell(s,"Event: "+phase+" | Biome: "+biome+" | Players: "+joined.size()+" | Alive: "+alive.size());return true;}
+        if(n.equals("startevent")){if(a.length!=1)return false;create(s,a[0].toLowerCase(Locale.ROOT),setting("join-seconds",60,10,600));return true;}
+        if(!control(s)){tell(s,"No permission.");return true;}
+        try{
+            switch(n){
+                case "startforce" -> start();
+                case "stopevent" -> finish(false);
+                case "pauseevent" -> {if(phase==Phase.RUNNING){phase=Phase.PAUSED;pausedTarget=arena.getWorldBorder().getSize();arena.getWorldBorder().setSize(pausedTarget);arena.setPVP(false);} }
+                case "resumeevent" -> {if(phase==Phase.PAUSED){phase=Phase.RUNNING;arena.setPVP(true);arena.getWorldBorder().setSize(setting("border-end",20,5,39),setting("shrink-seconds",300,1,3600));}}
+                case "border" -> {if(arena==null||a.length!=2)return false;double size=Double.parseDouble(a[0]);long time=Long.parseLong(a[1]);if(!Double.isFinite(size)||size<5||size>500||time<0||time>3600)return false;arena.getWorldBorder().setSize(size,time);}
+                case "rekit" -> {if(a.length!=1||!Set.of("enable","disable").contains(a[0]))return false;rekit=a[0].equals("enable");announce("Event rekit "+a[0]+"d.");}
+                case "revive" -> {if(a.length!=1)return false;revive(s,Bukkit.getPlayerExact(a[0]));}
+                case "reviveall" -> {for(UUID id:new ArrayList<>(joined))if(!alive.contains(id))revive(s,Bukkit.getPlayer(id));}
+                default -> {return false;}
+            }
+        }catch(IllegalArgumentException ex){return false;}
+        return true;
+    }
+    @Override public List<String> onTabComplete(CommandSender s,Command c,String alias,String[] a){
+        if(a.length!=1)return List.of();
+        return switch(c.getName()){
+            case "event" -> List.of("leave","create","rekit");
+            case "startevent" -> BIOMES;
+            case "rekit" -> List.of("enable","disable");
+            case "revive" -> joined.stream().filter(id->!alive.contains(id)).map(Bukkit::getPlayer).filter(Objects::nonNull).map(Player::getName).toList();
+            default -> List.of();
+        };
+    }
+}

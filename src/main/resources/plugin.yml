@@ -14,6 +14,30 @@ softdepend:
 - Votifier
 - NuVotifier
 commands:
+  event:
+    usage: /event [leave|create|rekit]
+  eventsettings:
+    usage: /eventsettings
+  startevent:
+    usage: /startevent <biome>
+  startforce:
+    usage: /startforce
+  stopevent:
+    usage: /stopevent
+  pauseevent:
+    usage: /pauseevent
+  resumeevent:
+    usage: /resumeevent
+  eventstatus:
+    usage: /eventstatus
+  border:
+    usage: /border <size> <seconds>
+  rekit:
+    usage: /rekit <enable|disable>
+  revive:
+    usage: /revive <player>
+  reviveall:
+    usage: /reviveall
   tiertest:
     description: Open the tier test menu or check a kit.
     usage: /tiertest [check|accept|decline|leave|icons|pause|resume|rerun]
@@ -199,6 +223,8 @@ commands:
     usage: /spawn
     permission: minenightspawn.use
 permissions:
+  minenight.events.admin:
+    default: op
   minenight.tiertest.use:
     default: true
   minenight.tiertest.staff:

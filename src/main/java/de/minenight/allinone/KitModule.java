@@ -213,7 +213,7 @@ public final class KitModule extends MineNightModule implements Listener {
 
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
     public void onPlayerRespawn(PlayerRespawnEvent event) {
-        if (de.minenight.tiertest.TierTestModule.protectedInventory(event.getPlayer())) return;
+        if (de.minenight.tiertest.TierTestModule.protectedInventory(event.getPlayer()) || de.minenight.events.MineNightEvents.locked(event.getPlayer())) return;
         UUID playerId = event.getPlayer().getUniqueId();
         Bukkit.getScheduler().runTaskLater(core(), () -> {
             Player player = Bukkit.getPlayer(playerId);
