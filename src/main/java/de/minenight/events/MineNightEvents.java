@@ -50,9 +50,6 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     private boolean observer(Player p){return active!=null&&active.observer()&&p.getUniqueId().equals(host)&&joined.contains(host)&&p.getWorld()==arena;}
     private void restock(CommandSender sender){if(!control(sender)||arena==null||phase!=Phase.RUNNING){tell(sender,"No running event available or no permission.");return;}for(UUID id:alive){Player p=Bukkit.getPlayer(id);if(p==null)continue;int count=0;for(ItemStack item:p.getInventory().getStorageContents())if(item!=null&&item.getType()==Material.OBSIDIAN)count+=item.getAmount();if(count<64)p.getInventory().addItem(new ItemStack(Material.OBSIDIAN,64-count));}tell(sender,"Obsidian restocked up to 64 per player (free inventory space permitting).");}
     private void kickEvent(CommandSender sender,Player target){if(!control(sender)||arena==null||target==null||target.isDead()||!joined.contains(target.getUniqueId())||target.getUniqueId().equals(host)){tell(sender,"Cannot kick that player from the event.");return;}UUID id=target.getUniqueId();kicked.add(id);joined.remove(id);alive.remove(id);restore(target);tell(target,"You were removed from the event.");tell(sender,"Removed "+target.getName()+" from the event.");}
-    private final Map<UUID,Location> dropPositions=new HashMap<>();
-    private final Set<UUID> dropBlindness=new HashSet<>();
-    private void clearDropBlindness(Player p){if(dropBlindness.remove(p.getUniqueId()))p.removePotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS);}
     private final Map<UUID,Location> entryPositions=new HashMap<>();
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void armorDamage(PlayerItemDamageEvent e){
         if(arena==null||e.getPlayer().getWorld()!=arena||!joined.contains(e.getPlayer().getUniqueId()))return;
@@ -167,7 +164,6 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         return core().module("spawn") instanceof de.minenight.pracspawn.MineNightPracticeSpawn s?s.spawn():null;
     }
     private void restore(Player p){
-        clearDropBlindness(p);
         UUID id=p.getUniqueId();entryPositions.remove(id);String k=key(id);
         if(countdownBar!=null)countdownBar.removePlayer(p);
         if(!ledger.contains(k)||p.isDead())return;
@@ -296,7 +292,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     }
     private void tellParticipantsEnd(){for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null)tell(p,"Event finished. Use /event leave to return to spawn.");}}
     private void finish(boolean winner){
-        dropPositions.clear();entryPositions.clear();
+        entryPositions.clear();
         if(cleanupTask!=null){cleanupTask.cancel();cleanupTask=null;}
         placed.clear();
         clearCountdown();
@@ -340,7 +336,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         String name=e.getMessage().substring(1).split(" ")[0].toLowerCase(Locale.ROOT);
         if(!COMMANDS.contains(name)&&!Set.of("msg","tell","w","r","discord").contains(name)){e.setCancelled(true);tell(e.getPlayer(),"Leave the event before using this command.");}
     }
-    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void holdDuringDrop(PlayerMoveEvent e){if(phase!=Phase.DROPPING||arena==null||e.getPlayer().getWorld()!=arena||internal.contains(e.getPlayer().getUniqueId())||!joined.contains(e.getPlayer().getUniqueId())||e instanceof PlayerTeleportEvent)return;if(e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getY()!=e.getTo().getY()||e.getFrom().getZ()!=e.getTo().getZ())){Location l=e.getFrom().clone();l.setYaw(e.getTo().getYaw());l.setPitch(e.getTo().getPitch());e.setTo(l);}}
+
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingInteract(PlayerInteractEvent e){if(arena!=null&&arena.equals(e.getPlayer().getWorld())&&(phase==Phase.JOINING||phase==Phase.DROPPING||observer(e.getPlayer())))e.setCancelled(true);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingDrop(PlayerDropItemEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getPlayer().getWorld()))e.setCancelled(true);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingPickup(EntityPickupItemEvent e){if(arena!=null&&arena.equals(e.getEntity().getWorld())&&(phase==Phase.JOINING||phase==Phase.DROPPING||e.getEntity() instanceof Player p&&observer(p)))e.setCancelled(true);}
@@ -374,27 +370,28 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         int minX=border.getCenter().getBlockX()-half-2,maxX=border.getCenter().getBlockX()+half+2;
         int minZ=border.getCenter().getBlockZ()-half-2,maxZ=border.getCenter().getBlockZ()+half+2;
         if(half>250){tell(sender,"Border is too large.");return;}
+        if(cleanupTask!=null){cleanupTask.cancel();cleanupTask=null;}
         phase=Phase.DROPPING;world.setPVP(false);border.setSize(border.getSize());
-        dropPositions.clear();
-        for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null){Location original=p.getLocation();dropPositions.put(id,original.clone());if(alive.contains(id)){p.setAllowFlight(true);p.setFlying(true);}if(!p.hasPotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS)){p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS,org.bukkit.potion.PotionEffect.INFINITE_DURATION,0,false,false,false));dropBlindness.add(id);}p.setFallDistance(0);p.sendTitle("§9§lMineNight","§fPreparing arena...",0,40,5);}}
         announce("Dropping arena to "+(bedrock?"bedrock":"deepslate")+".");
-        final int[] cursor={minX,minZ};
+        Material base=bedrock?Material.BEDROCK:Material.DEEPSLATE;
+        final int[] cursor={minX,minZ,target};
+        // Traverse complete horizontal layers, lowest first. Never wait for a preparation phase.
         dropTask=Bukkit.getScheduler().runTaskTimer(core(),()->{
             if(arena!=world||phase!=Phase.DROPPING){if(dropTask!=null)dropTask.cancel();dropTask=null;return;}
-            long deadline=System.nanoTime()+20_000_000L;
-            for(int n=0;n<4096&&cursor[0]<=maxX&&(n==0||System.nanoTime()<deadline);n++){
-                int x=cursor[0],z=cursor[1];
-                int top=world.getHighestBlockYAt(x,z,HeightMap.WORLD_SURFACE);
-                for(int y=top;y>target;y--)if(!world.getBlockAt(x,y,z).getType().isAir())world.getBlockAt(x,y,z).setType(Material.AIR,false);
-                world.getBlockAt(x,target,z).setType(bedrock?Material.BEDROCK:Material.DEEPSLATE,false);
-                if(++cursor[1]>maxZ){cursor[1]=minZ;cursor[0]++;}
-            }
-            if(cursor[0]<=maxX)return;
+            long deadline=System.nanoTime()+40_000_000L;
+            int ceiling=world.getMaxHeight()-1;
+            do{
+                int x=cursor[0],z=cursor[1],y=cursor[2];
+                var block=world.getBlockAt(x,y,z);
+                Material next=y==target?base:Material.AIR;
+                if(block.getType()!=next&&!(next==Material.AIR&&block.getType().isAir()))block.setType(next,false);
+                if(++cursor[1]>maxZ){cursor[1]=minZ;if(++cursor[0]>maxX){cursor[0]=minX;cursor[2]++;}}
+            }while(cursor[2]<=ceiling&&System.nanoTime()<deadline);
+            if(cursor[2]<=ceiling)return;
             placed.clear();floorLevel=target;dropTask.cancel();dropTask=null;
-            for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p==null)continue;Location l=dropPositions.getOrDefault(id,p.getLocation()).clone();l.setX(Math.max(minX+2.5,Math.min(maxX-2.5,l.getX())));l.setZ(Math.max(minZ+2.5,Math.min(maxZ-2.5,l.getZ())));l.setY(target+1);teleport(p,l);if(alive.contains(id)){p.setFlying(false);p.setAllowFlight(false);p.setFallDistance(0);p.setNoDamageTicks(80);}clearDropBlindness(p);p.resetTitle();}
-            dropPositions.clear();
-            Bukkit.getScheduler().runTaskLater(core(),()->{if(arena==world&&phase==Phase.DROPPING){phase=Phase.RUNNING;world.setPVP(true);announce("Fight!");}},1L);
-        },1L,1L);
+            for(UUID id:alive){Player p=Bukkit.getPlayer(id);if(p!=null){p.setFallDistance(0);p.setNoDamageTicks(80);}}
+            phase=Phase.RUNNING;world.setPVP(true);announce("Fight!");
+        },0L,1L);
     }
     private ItemStack menuItem(Material material,String name){ItemStack item=new ItemStack(material);ItemMeta meta=item.getItemMeta();meta.setDisplayName(name);item.setItemMeta(meta);return item;}
     private void menu(Player p){
