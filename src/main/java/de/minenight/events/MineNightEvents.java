@@ -36,6 +36,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     private record Setup(String biome,int waitSeconds,int maxPlayers,int startBorder,int endBorder,int shrinkAfter,int shrinkSeconds,boolean autoShrink,boolean solo) {}
     private final Map<UUID,Setup> drafts=new HashMap<>();
     private Setup active;
+    private org.bukkit.boss.BossBar countdownBar;
     private Setup defaults(String biome,int wait){return new Setup(biome,wait,setting("max-players",32,2,100),setting("border-start",200,40,500),setting("border-end",20,5,39),setting("shrink-after",60,0,3600),setting("shrink-seconds",300,1,3600),true,false);}
     private BukkitTask ticker, dropTask;
     private int floorLevel=Integer.MAX_VALUE;
@@ -92,7 +93,9 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         host=owner==null?null:owner.getUniqueId();biome=type;seconds=wait;phase=Phase.JOINING;
         if(owner!=null&&!admin(s)){int old=ledger.getInt(quotaPath);ledger.set(quotaPath,old+1);if(!saveLedger()){ledger.set(quotaPath,old);phase=Phase.IDLE;host=null;tell(s,"Could not save event quota.");return false;}}
         active=setup;soloTest=setup.solo();
-        if(soloTest&&owner!=null){join(owner);if(joined.isEmpty()){finish(false);return false;}start();return true;}
+        try{prepareArena();}catch(Exception e){getLogger().warning("Event preparation failed: "+e);finish(false);tell(s,"Unable to create event map.");return false;}
+        countdownBar=Bukkit.createBossBar("Event starts in "+seconds+"s",org.bukkit.boss.BarColor.BLUE,org.bukkit.boss.BarStyle.SOLID);
+        if(soloTest&&owner!=null){join(owner);if(joined.isEmpty()){finish(false);return false;}return true;}
         announce("A "+type+" solo event starts in "+seconds+" seconds. Click to join or use /event.");
         for(Player p:Bukkit.getOnlinePlayers())p.sendMessage(MineNightMessages.format(net.kyori.adventure.text.Component.text("Join Event").color(net.kyori.adventure.text.format.NamedTextColor.AQUA).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/event"))));
         return true;
@@ -124,6 +127,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     }
     private void restore(Player p){
         UUID id=p.getUniqueId();String k=key(id);
+        if(countdownBar!=null)countdownBar.removePlayer(p);
         if(!ledger.contains(k)||p.isDead())return;
         Location dest=lobby();if(dest==null)dest=ledger.getLocation(k+".location");
         if(dest==null||dest.getWorld()==null||!teleport(p,dest))return;
@@ -148,7 +152,13 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         if(TierTestModule.locked(p)||(core().module("rtpqueue") instanceof de.minenight.rtpqueue.MineNightRTPQueue q&&q.isBusy(id))||(core().module("rtp") instanceof de.minenight.rtp.MineNightRTP r&&r.isSearching(id))){tell(p,"Finish your current match first.");return;}
         if(soloTest&&!id.equals(host)){tell(p,"This is a private admin test.");return;}
         if(joined.size()>=active.maxPlayers()){tell(p,"The event is full.");return;}
-        joined.add(id);tell(p,"Joined the event. Starting in "+seconds+" seconds.");
+        Location pos=safe();if(pos==null||!backup(p)){tell(p,"Unable to prepare your event entry.");return;}
+        joined.add(id);previousBoards.put(id,p.getScoreboard());
+        if(!teleport(p,pos)){joined.remove(id);restore(p);return;}
+        p.closeInventory();p.setGameMode(GameMode.SURVIVAL);p.setHealth(p.getMaxHealth());p.setFoodLevel(20);
+        alive.add(id);kills.put(id,0);updateBoard(p);
+        if(countdownBar!=null)countdownBar.addPlayer(p);
+        tell(p,"Joined the event. Starting in "+seconds+" seconds.");
     }
     private Location safe(){
         if(arena==null)return null;
@@ -162,12 +172,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
             if(arena.getBlockAt(x,y+1,z).isPassable()&&arena.getBlockAt(x,y+2,z).isPassable())return new Location(arena,x+.5,y+1,z+.5);
         }return null;
     }
-    private void start(){
-        if(phase!=Phase.JOINING)return;
-        joined.removeIf(id->Bukkit.getPlayer(id)==null);
-        if(joined.size()<(soloTest?1:2)){announce("Event cancelled: not enough players.");finish(false);return;}
-        phase=Phase.STARTING;
-        try{
+    private void prepareArena(){
             String name="minenight_event_"+UUID.randomUUID().toString().replace("-","");
             var plugin=Bukkit.getPluginManager().getPlugin("SingleBiomePlus");
             var generator=plugin==null?null:plugin.getDefaultWorldGenerator(name,biome);
@@ -178,18 +183,18 @@ public final class MineNightEvents extends MineNightModule implements Listener {
             for(var chunk:arena.getLoadedChunks())flatten(chunk);
             arena.setPVP(false);arena.setStorm(false);arena.setThundering(false);
             var border=arena.getWorldBorder();border.setCenter(0,0);border.setSize(active.startBorder());border.setDamageAmount(1);border.setDamageBuffer(0);
-            for(UUID id:new ArrayList<>(joined)){
-                Player p=Bukkit.getPlayer(id);if(p==null){joined.remove(id);continue;}
-                Location pos=safe();if(pos==null||!backup(p)){joined.remove(id);tell(p,"Unable to prepare your event entry.");continue;}
-                previousBoards.put(id,p.getScoreboard());
-                if(!teleport(p,pos)){joined.remove(id);restore(p);continue;}
-                p.setGameMode(GameMode.SURVIVAL);p.setHealth(p.getMaxHealth());p.setFoodLevel(20);
-                alive.add(id);kills.put(id,0);updateBoard(p);
-            }
-            if(alive.size()<(soloTest?1:2)){finish(false);return;}
-            phase=Phase.RUNNING;elapsed=0;deaths=0;rekit=false;arena.setPVP(true);
-            announce("The event has started!");
-        }catch(Exception e){getLogger().warning("Event start failed: "+e);finish(false);}
+
+    }
+    private void clearCountdown(){if(countdownBar!=null){countdownBar.removeAll();countdownBar=null;}}
+    private void start(){
+        if(phase!=Phase.JOINING||arena==null)return;
+        joined.removeIf(id->Bukkit.getPlayer(id)==null);
+        alive.retainAll(joined);
+        if(alive.size()<(soloTest?1:2)){announce("Event cancelled: not enough players.");finish(false);return;}
+        clearCountdown();
+        phase=Phase.RUNNING;elapsed=0;deaths=0;rekit=false;arena.setPVP(true);
+        for(UUID id:alive){Player p=Bukkit.getPlayer(id);if(p!=null)p.sendTitle("§aFight!","",0,30,10);}
+        announce("The event has started!");
     }
     private void updateBoard(Player p){
         UUID id=p.getUniqueId();
@@ -205,7 +210,13 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         if(p.getScoreboard()!=board)p.setScoreboard(board);
     }
     private void tick(){
-        if(phase==Phase.JOINING){if(--seconds<=0)start();else if(seconds==30||seconds==10||seconds<=5)announce("Event starts in "+seconds+" seconds. /event");}
+        if(phase==Phase.JOINING){
+            if(--seconds<=0)start();
+            else if(countdownBar!=null){
+                countdownBar.setTitle("Event starts in "+seconds+"s");
+                countdownBar.setProgress(Math.max(0,Math.min(1,(double)seconds/active.waitSeconds())));
+            }
+        }
         if(arena==null)return;
         if(phase==Phase.RUNNING){
             elapsed++;
@@ -217,6 +228,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null)updateBoard(p);}
     }
     private void finish(boolean winner){
+        clearCountdown();
         if(dropTask!=null){dropTask.cancel();dropTask=null;}
         floorLevel=Integer.MAX_VALUE;
         if(winner&&alive.size()==1){UUID id=alive.iterator().next();announce(Bukkit.getOfflinePlayer(id).getName()+" won the event!");}
@@ -257,6 +269,9 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         String name=e.getMessage().substring(1).split(" ")[0].toLowerCase(Locale.ROOT);
         if(!COMMANDS.contains(name)&&!Set.of("msg","tell","w","r","discord").contains(name)){e.setCancelled(true);tell(e.getPlayer(),"Leave the event before using this command.");}
     }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingInteract(PlayerInteractEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getPlayer().getWorld()))e.setCancelled(true);}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingDrop(PlayerDropItemEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getPlayer().getWorld()))e.setCancelled(true);}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingPickup(EntityPickupItemEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getEntity().getWorld()))e.setCancelled(true);}
     private void revive(CommandSender s,Player p){
         if(phase!=Phase.RUNNING||p==null||!joined.contains(p.getUniqueId())||alive.contains(p.getUniqueId())){tell(s,"That player cannot be revived.");return;}
         Location loc=safe();if(loc==null||!teleport(p,loc)){tell(s,"No safe revive location.");return;}
