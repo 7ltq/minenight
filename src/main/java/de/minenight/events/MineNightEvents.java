@@ -28,6 +28,14 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     private enum Phase { IDLE, JOINING, STARTING, RUNNING, PAUSED, DROPPING }
     private Phase phase=Phase.IDLE;
     private World arena;
+    private final Set<String> retiredWorlds=new HashSet<>();
+    private void deleteWorldFolder(File folder){
+        var root=Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize();var dir=folder.toPath().toAbsolutePath().normalize();
+        if(!root.equals(dir.getParent())||!dir.getFileName().toString().matches("minenight_event_[0-9a-f]{32}"))return;
+        try(var paths=java.nio.file.Files.walk(dir)){for(var p:paths.sorted(Comparator.reverseOrder()).toList())java.nio.file.Files.deleteIfExists(p);}catch(java.io.IOException ex){getLogger().warning("Event folder cleanup failed: "+ex);}
+    }
+    private void retire(World world){if(!world.getName().matches("minenight_event_[0-9a-f]{32}"))return;if(!world.getPlayers().isEmpty()||!Bukkit.unloadWorld(world,false)){retiredWorlds.add(world.getName());return;}retiredWorlds.remove(world.getName());File folder=world.getWorldFolder();if(core().isEnabled())Bukkit.getScheduler().runTaskAsynchronously(core(),()->deleteWorldFolder(folder));else deleteWorldFolder(folder);}
+    private void retryRetired(){for(String name:new HashSet<>(retiredWorlds)){World w=Bukkit.getWorld(name);if(w!=null&&w.getPlayers().isEmpty())retire(w);}}
     private String biome="";
     private UUID host;
     private int seconds, elapsed, deaths;
@@ -43,6 +51,8 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     private void restock(CommandSender sender){if(!control(sender)||arena==null||phase!=Phase.RUNNING){tell(sender,"No running event available or no permission.");return;}for(UUID id:alive){Player p=Bukkit.getPlayer(id);if(p==null)continue;int count=0;for(ItemStack item:p.getInventory().getStorageContents())if(item!=null&&item.getType()==Material.OBSIDIAN)count+=item.getAmount();if(count<64)p.getInventory().addItem(new ItemStack(Material.OBSIDIAN,64-count));}tell(sender,"Obsidian restocked up to 64 per player (free inventory space permitting).");}
     private void kickEvent(CommandSender sender,Player target){if(!control(sender)||arena==null||target==null||target.isDead()||!joined.contains(target.getUniqueId())||target.getUniqueId().equals(host)){tell(sender,"Cannot kick that player from the event.");return;}UUID id=target.getUniqueId();kicked.add(id);joined.remove(id);alive.remove(id);restore(target);tell(target,"You were removed from the event.");tell(sender,"Removed "+target.getName()+" from the event.");}
     private final Map<UUID,Location> dropPositions=new HashMap<>();
+    private final Set<UUID> dropBlindness=new HashSet<>();
+    private void clearDropBlindness(Player p){if(dropBlindness.remove(p.getUniqueId()))p.removePotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS);}
     private final Map<UUID,Location> entryPositions=new HashMap<>();
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void armorDamage(PlayerItemDamageEvent e){
         if(arena==null||e.getPlayer().getWorld()!=arena||!joined.contains(e.getPlayer().getUniqueId()))return;
@@ -157,6 +167,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         return core().module("spawn") instanceof de.minenight.pracspawn.MineNightPracticeSpawn s?s.spawn():null;
     }
     private void restore(Player p){
+        clearDropBlindness(p);
         UUID id=p.getUniqueId();entryPositions.remove(id);String k=key(id);
         if(countdownBar!=null)countdownBar.removePlayer(p);
         if(!ledger.contains(k)||p.isDead())return;
@@ -264,6 +275,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         if(p.getScoreboard()!=board)p.setScoreboard(board);
     }
     private void tick(){
+        retryRetired();
         if(phase==Phase.JOINING){
             if(--seconds<=0)start();
             else if(countdownBar!=null){
@@ -296,8 +308,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         joined.clear();alive.clear();kills.clear();host=null;seconds=0;soloTest=false;active=null;
         World old=arena;arena=null;
         if(old!=null){
-            if(old.getPlayers().isEmpty())Bukkit.unloadWorld(old,false);
-            else getLogger().warning("Event world still occupied; leaving it loaded: "+old.getName());
+            retire(old);
         }
     }
     @Override public void onDisable(){if(ticker!=null)ticker.cancel();finish(false);}
@@ -365,7 +376,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         if(half>250){tell(sender,"Border is too large.");return;}
         phase=Phase.DROPPING;world.setPVP(false);border.setSize(border.getSize());
         dropPositions.clear();
-        for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null){Location original=p.getLocation();dropPositions.put(id,original.clone());if(alive.contains(id)){p.setAllowFlight(true);p.setFlying(true);}Location staging=original.clone();staging.setY(Math.max(world.getMaxHeight()+64,original.getY()+192));teleport(p,staging);p.setFallDistance(0);p.sendTitle("§9§lMineNight","§fPreparing arena...",0,40,5);}}
+        for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null){Location original=p.getLocation();dropPositions.put(id,original.clone());if(alive.contains(id)){p.setAllowFlight(true);p.setFlying(true);}if(!p.hasPotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS)){p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS,org.bukkit.potion.PotionEffect.INFINITE_DURATION,0,false,false,false));dropBlindness.add(id);}p.setFallDistance(0);p.sendTitle("§9§lMineNight","§fPreparing arena...",0,40,5);}}
         announce("Dropping arena to "+(bedrock?"bedrock":"deepslate")+".");
         final int[] cursor={minX,minZ};
         dropTask=Bukkit.getScheduler().runTaskTimer(core(),()->{
@@ -380,7 +391,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
             }
             if(cursor[0]<=maxX)return;
             placed.clear();floorLevel=target;dropTask.cancel();dropTask=null;
-            for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p==null)continue;Location l=dropPositions.getOrDefault(id,p.getLocation()).clone();l.setX(Math.max(minX+2.5,Math.min(maxX-2.5,l.getX())));l.setZ(Math.max(minZ+2.5,Math.min(maxZ-2.5,l.getZ())));l.setY(target+1);teleport(p,l);if(alive.contains(id)){p.setFlying(false);p.setAllowFlight(false);p.setFallDistance(0);p.setNoDamageTicks(80);}p.resetTitle();}
+            for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p==null)continue;Location l=dropPositions.getOrDefault(id,p.getLocation()).clone();l.setX(Math.max(minX+2.5,Math.min(maxX-2.5,l.getX())));l.setZ(Math.max(minZ+2.5,Math.min(maxZ-2.5,l.getZ())));l.setY(target+1);teleport(p,l);if(alive.contains(id)){p.setFlying(false);p.setAllowFlight(false);p.setFallDistance(0);p.setNoDamageTicks(80);}clearDropBlindness(p);p.resetTitle();}
             dropPositions.clear();
             Bukkit.getScheduler().runTaskLater(core(),()->{if(arena==world&&phase==Phase.DROPPING){phase=Phase.RUNNING;world.setPVP(true);announce("Fight!");}},1L);
         },1L,1L);
@@ -395,6 +406,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
             inv.setItem(14,menuItem(Material.DEEPSLATE,"§bDrop to Deepslate"));
             inv.setItem(16,menuItem(Material.BEDROCK,"§cDrop to Bedrock"));
             inv.setItem(22,menuItem(Material.TOTEM_OF_UNDYING,"§aRevive all"));
+            inv.setItem(25,menuItem(Material.GOLDEN_APPLE,"§aRevive player"));
             inv.setItem(31,menuItem(Material.COMPASS,"§bBorder: "+(arena==null?active.startBorder():Math.round(arena.getWorldBorder().getSize()))+" blocks"));
             inv.setItem(24,menuItem(Material.OBSIDIAN,"§bRestock obsidian"));
             inv.setItem(26,menuItem(Material.PLAYER_HEAD,"§cKick player"));
@@ -419,9 +431,10 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         }
         p.openInventory(inv);
     }
-    private record KickMenu(int page,List<UUID> ids) implements InventoryHolder{public Inventory getInventory(){return null;}}
-    private void kickMenu(Player p,int page){var ids=joined.stream().filter(id->!id.equals(host)).toList();int pages=Math.max(1,(ids.size()+44)/45);page=Math.max(0,Math.min(pages-1,page));var slice=List.copyOf(ids.subList(Math.min(ids.size(),page*45),Math.min(ids.size(),page*45+45)));Inventory inv=Bukkit.createInventory(new KickMenu(page,slice),54,"Kick event player");for(int i=0;i<slice.size();i++){String name=Bukkit.getOfflinePlayer(slice.get(i)).getName();inv.setItem(i,menuItem(Material.PLAYER_HEAD,"§c"+name));}inv.setItem(45,menuItem(Material.ARROW,"§7Previous"));inv.setItem(49,menuItem(Material.BARRIER,"§7Back"));inv.setItem(53,menuItem(Material.ARROW,"§7Next"));p.openInventory(inv);}
-    @EventHandler public void kickClick(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof KickMenu m))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p)||!control(p))return;int slot=e.getRawSlot();Bukkit.getScheduler().runTask(core(),()->{if(!p.isOnline()||!control(p)||arena==null||p.getOpenInventory().getTopInventory().getHolder()!=m)return;if(slot>=0&&slot<m.ids().size()){kickEvent(p,Bukkit.getPlayer(m.ids().get(slot)));kickMenu(p,m.page());}else if(slot==45)kickMenu(p,m.page()-1);else if(slot==53)kickMenu(p,m.page()+1);else if(slot==49)menu(p);});}
+    private record KickMenu(int page,List<UUID> ids,boolean revive) implements InventoryHolder{public Inventory getInventory(){return null;}}
+    private void kickMenu(Player p,int page){playerMenu(p,page,false);}
+    private void playerMenu(Player p,int page,boolean revive){var ids=joined.stream().filter(id->revive?!alive.contains(id)&&!(active!=null&&active.observer()&&id.equals(host)):!id.equals(host)).toList();int pages=Math.max(1,(ids.size()+44)/45);page=Math.max(0,Math.min(pages-1,page));var slice=List.copyOf(ids.subList(Math.min(ids.size(),page*45),Math.min(ids.size(),page*45+45)));Inventory inv=Bukkit.createInventory(new KickMenu(page,slice,revive),54,revive?"Revive event player":"Kick event player");for(int i=0;i<slice.size();i++){String name=Bukkit.getOfflinePlayer(slice.get(i)).getName();inv.setItem(i,menuItem(Material.PLAYER_HEAD,(revive?"§a":"§c")+name));}inv.setItem(45,menuItem(Material.ARROW,"§7Previous"));inv.setItem(49,menuItem(Material.BARRIER,"§7Back"));inv.setItem(53,menuItem(Material.ARROW,"§7Next"));p.openInventory(inv);}
+    @EventHandler public void kickClick(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof KickMenu m))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p)||!control(p))return;int slot=e.getRawSlot();Bukkit.getScheduler().runTask(core(),()->{if(!p.isOnline()||!control(p)||arena==null||p.getOpenInventory().getTopInventory().getHolder()!=m)return;if(slot>=0&&slot<m.ids().size()){if(m.revive())revive(p,Bukkit.getPlayer(m.ids().get(slot)));else kickEvent(p,Bukkit.getPlayer(m.ids().get(slot)));playerMenu(p,m.page(),m.revive());}else if(slot==45)playerMenu(p,m.page()-1,m.revive());else if(slot==53)playerMenu(p,m.page()+1,m.revive());else if(slot==49)menu(p);});}
     private record Menu(boolean controls) implements InventoryHolder{public Inventory getInventory(){return null;}}
     private int adjust(int value,int step,int min,int max){return Math.max(min,Math.min(max,value+step));}
     @EventHandler public void click(InventoryClickEvent e){
@@ -436,6 +449,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
                 if(slot==23){cleanPlaced();return;}
                 if(slot==24){restock(p);return;}
                 if(slot==26){kickMenu(p,0);return;}
+                if(slot==25){playerMenu(p,0,true);return;}
                 if(slot>=36&&slot<=43){int[] sizes={350,200,100,50,30,20,10,5};setBorder(sizes[slot-36],0);return;}
                 p.closeInventory();
                 switch(slot){
@@ -477,6 +491,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
             if(!(s instanceof Player p))return true;
             if(a.length==0){join(p);return true;}
             if(a[0].equalsIgnoreCase("leave")){UUID id=p.getUniqueId();if(joined.remove(id)){alive.remove(id);restore(p);tell(p,"Left the event.");}return true;}
+            if(a.length==2&&a[0].equalsIgnoreCase("revive")){if(control(p))revive(p,Bukkit.getPlayerExact(a[1]));else tell(p,"No permission.");return true;}
             if(a.length==2&&a[0].equalsIgnoreCase("kick")){kickEvent(p,Bukkit.getPlayerExact(a[1]));return true;}
             if(a.length==2&&a[0].equalsIgnoreCase("obsidian")&&a[1].equalsIgnoreCase("restock")){restock(p);return true;}
             if(a[0].equalsIgnoreCase("create")||a[0].equalsIgnoreCase("start")||a[0].equalsIgnoreCase("host")){if(quota(p)<=0){tell(p,"VIP or MVP is required to host events.");return true;}menu(p);return true;}
@@ -505,10 +520,10 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     }
     @Override public List<String> onTabComplete(CommandSender s,Command c,String alias,String[] a){
         if(c.getName().equals("mnevent")&&admin(s))return a.length==1?List.of("kit"):a.length==2&&a[0].equalsIgnoreCase("kit")?List.of("create"):List.of();
-        if(c.getName().equals("event")&&a.length==2&&control(s)){if(a[0].equalsIgnoreCase("kick"))return joined.stream().filter(id->!id.equals(host)).map(Bukkit::getPlayer).filter(Objects::nonNull).map(Player::getName).toList();if(a[0].equalsIgnoreCase("obsidian"))return List.of("restock");}
+        if(c.getName().equals("event")&&a.length==2&&control(s)){if(a[0].equalsIgnoreCase("kick"))return joined.stream().filter(id->!id.equals(host)).map(Bukkit::getPlayer).filter(Objects::nonNull).map(Player::getName).toList();if(a[0].equalsIgnoreCase("obsidian"))return List.of("restock");if(a[0].equalsIgnoreCase("revive"))return joined.stream().filter(id->!alive.contains(id)).map(Bukkit::getPlayer).filter(Objects::nonNull).map(Player::getName).toList();}
         if(a.length!=1)return List.of();
         return switch(c.getName()){
-            case "event" -> control(s)?List.of("leave","host","create","start","kick","obsidian"):List.of("leave","host","create","start");
+            case "event" -> control(s)?List.of("leave","host","create","start","kick","obsidian","revive"):List.of("leave","host","create","start");
             case "startevent" -> BIOMES;
             case "rekit" -> List.of();
             case "drop" -> control(s)?List.of("deepslate","bedrock"):List.of();
