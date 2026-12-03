@@ -17,7 +17,7 @@ commands:
   drop:
     usage: /drop <deepslate|bedrock>
   event:
-    usage: /event [leave|create]
+    usage: /event [leave|create|start]
   eventsettings:
     usage: /eventsettings
   startevent:
