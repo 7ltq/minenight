@@ -20,7 +20,7 @@ commands:
     usage: /mnevent kit create
     permission: minenight.events.admin
   event:
-    usage: /event [leave|create|start]
+    usage: /event [leave|create|start|host|kick|obsidian]
   eventsettings:
     usage: /eventsettings
   startevent:
