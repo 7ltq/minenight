@@ -35,14 +35,15 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class MineNightRTP extends de.minenight.allinone.MineNightModule implements Listener, CommandExecutor, TabCompleter {
-    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "cherry");
+    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "cherry", "flat");
     private static final java.util.Map<String, String> GENERATED_WORLD_NAMES = java.util.Map.of(
             "plain", "plains_world",
             "snow", "snow_world",
             "desert", "desert_world",
             "mushroom", "mushroom_world",
             "badlands", "badlands_world",
-            "cherry", "cherry_world"
+            "cherry", "cherry_world",
+            "flat", "flat_world"
     );
     private final MiniMessage mm = MiniMessage.miniMessage();
     private final Set<UUID> inProgress = new HashSet<>();
@@ -51,6 +52,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     public void onEnable() {
         saveDefaultConfig();
         upgradeLegacyIcons();
+        upgradeLayout();
         upgradeLegacyWorldNames();
         removeEndDestination();
         Bukkit.getPluginManager().registerEvents(this, core());
@@ -63,6 +65,20 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         }
     }
 
+    private void upgradeLayout() {
+        boolean changed=false;
+        for(String biome:BIOMES){
+            String path="destinations."+biome+".slot";
+            if(getConfig().getInt(path,-1)!=defaultSlot(biome)){getConfig().set(path,defaultSlot(biome));changed=true;}
+        }
+        String p="destinations.flat.";
+        if(!getConfig().contains(p+"world",true)){
+            getConfig().set(p+"world","flat_world");getConfig().set(p+"enabled",true);
+            getConfig().set(p+"icon","NETHERITE_BLOCK");getConfig().set(p+"display-name","<#91B2FF>Flat");getConfig().set(p+"plain-name","Flat");
+            changed=true;
+        }
+        if(changed)saveConfig();
+    }
     private void upgradeLegacyWorldNames() {
         java.util.Map<String, String> legacy = java.util.Map.of(
                 "plain", "plains_world",
@@ -128,6 +144,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
                 return true;
             }
             reloadConfig();
+            upgradeLayout();
             upgradeLegacyWorldNames();
             removeEndDestination();
             reply(sender, "reloaded");
@@ -165,7 +182,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!command.getName().equalsIgnoreCase("rtp") || args.length != 1 || !sender.hasPermission("minenightrtp.use")) return List.of();
         String prefix = args[0].toLowerCase(Locale.ROOT);
-        return List.of("plains", "snow", "desert", "mushroom", "badlands", "cherry")
+        return List.of("plains", "snow", "desert", "mushroom", "badlands", "cherry", "flat")
                 .stream().filter(b -> b.startsWith(prefix)).toList();
     }
 
@@ -182,8 +199,8 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         }
         for (String biome : BIOMES) {
             ConfigurationSection section = getConfig().getConfigurationSection("destinations." + biome);
-            if (section == null) continue;
-            int slot = section.getInt("slot", defaultSlot(biome));
+            if (section == null || !section.getBoolean("enabled",true)) continue;
+            int slot = defaultSlot(biome);
             if (slot < 0 || slot >= 27) continue;
             Material material = Material.matchMaterial(section.getString("icon", defaultIcon(biome)));
             if (material == null || !material.isItem()) material = Material.GRASS_BLOCK;
@@ -191,11 +208,10 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             ItemMeta meta = item.getItemMeta();
             Component name = format(section.getString("display-name", biome));
             String worldName = section.getString("world", "");
-            if (Bukkit.getWorld(worldName) == null) continue;
+            boolean loaded=Bukkit.getWorld(worldName)!=null;
             List<Component> lore = new ArrayList<>();
-            for (String line : getConfig().getStringList("gui.lore")) {
-                lore.add(format(line.replace("{world}", worldName)));
-            }
+            lore.add(format("<#B7C7E8>"+switch(biome){case "plain"->"Open grassy terrain";case "snow"->"Snow-covered terrain";case "desert"->"Sandy terrain";case "mushroom"->"Mycelium terrain";case "badlands"->"Red sand terrain";case "cherry"->"Cherry grove terrain";case "flat"->"Flat netherite practice arena";default->"Practice arena";}));
+            lore.add(format(loaded?"<#91B2FF>Click to teleport":"<red>World unavailable"));
             de.minenight.allinone.MenuTooltip.apply(meta, name, lore);
             item.setItemMeta(meta);
             inventory.setItem(slot, item);
@@ -483,10 +499,11 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         return switch (biome) {
             case "plain" -> 10;
             case "snow" -> 11;
-            case "desert" -> 13;
-            case "mushroom" -> 15;
-            case "badlands" -> 16;
-            case "cherry" -> 22;
+            case "desert" -> 12;
+            case "mushroom" -> 14;
+            case "badlands" -> 15;
+            case "cherry" -> 16;
+            case "flat" -> 26;
             default -> 22;
         };
     }
@@ -499,6 +516,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "mushroom" -> "MYCELIUM";
             case "badlands" -> "RED_SAND";
             case "cherry" -> "CHERRY_SAPLING";
+            case "flat" -> "NETHERITE_BLOCK";
             default -> "GRASS_BLOCK";
         };
     }
@@ -511,6 +529,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "mushroom" -> "Mushroom";
             case "badlands" -> "Badlands";
             case "cherry" -> "Cherry";
+            case "flat" -> "Flat";
             default -> "Plains";
         };
     }
