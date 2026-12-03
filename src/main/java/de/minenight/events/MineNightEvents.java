@@ -39,6 +39,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     private final Map<org.bukkit.Location,org.bukkit.block.BlockState> placed=new LinkedHashMap<>();
     private boolean manualBorder, eventFinished;
     private final Map<UUID,Location> dropPositions=new HashMap<>();
+    private final Map<UUID,Location> entryPositions=new HashMap<>();
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void armorDamage(PlayerItemDamageEvent e){
         if(arena==null||e.getPlayer().getWorld()!=arena||!joined.contains(e.getPlayer().getUniqueId()))return;
         String type=e.getItem().getType().name();
@@ -150,7 +151,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         return core().module("spawn") instanceof de.minenight.pracspawn.MineNightPracticeSpawn s?s.spawn():null;
     }
     private void restore(Player p){
-        UUID id=p.getUniqueId();String k=key(id);
+        UUID id=p.getUniqueId();entryPositions.remove(id);String k=key(id);
         if(countdownBar!=null)countdownBar.removePlayer(p);
         if(!ledger.contains(k)||p.isDead())return;
         Location dest=lobby();if(dest==null)dest=ledger.getLocation(k+".location");
@@ -179,22 +180,43 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         Location pos=safe();if(pos==null||!backup(p)){tell(p,"Unable to prepare your event entry.");return;}
         joined.add(id);previousBoards.put(id,p.getScoreboard());
         if(!teleport(p,pos)){joined.remove(id);restore(p);return;}
-        p.closeInventory();equip(p);p.setGameMode(GameMode.SURVIVAL);p.setHealth(p.getMaxHealth());p.setFoodLevel(20);
+        entryPositions.put(id,pos.clone());p.closeInventory();equip(p);p.setGameMode(GameMode.SURVIVAL);p.setHealth(p.getMaxHealth());p.setFoodLevel(20);
         alive.add(id);kills.put(id,0);updateBoard(p);
         if(countdownBar!=null)countdownBar.addPlayer(p);
         tell(p,"Joined the event. Starting in "+seconds+" seconds.");
     }
     private Location safe(){
         if(arena==null)return null;
-        var rng=ThreadLocalRandom.current();int radius=Math.max(0,(int)(arena.getWorldBorder().getSize()/2)-2);
-        Location c=arena.getWorldBorder().getCenter();
-        for(int i=0;i<60;i++){
+        var rng=ThreadLocalRandom.current();
+        var border=arena.getWorldBorder();
+        int radius=Math.max(0,(int)(border.getSize()/2)-2);
+        Location c=border.getCenter();
+        double spacing=Math.min(15,Math.max(1,border.getSize()/Math.sqrt(Math.max(1,active.maxPlayers()))/2));
+        Location best=null;double bestDistance=-1;
+        Set<Long> sampled=new HashSet<>();
+        for(int i=0;i<96;i++){
             int x=c.getBlockX()+rng.nextInt(-radius,radius+1),z=c.getBlockZ()+rng.nextInt(-radius,radius+1);
+            if(!sampled.add(((long)x<<32)^(z&0xffffffffL)))continue;
             int y=arena.getHighestBlockYAt(x,z,HeightMap.MOTION_BLOCKING_NO_LEAVES);
-            Material floor=arena.getBlockAt(x,y,z).getType();
-            if(!Set.of(Material.GRASS_BLOCK,Material.SAND,Material.RED_SAND,Material.SNOW_BLOCK,Material.MYCELIUM,Material.DIRT,Material.STONE,Material.TERRACOTTA,Material.DEEPSLATE,Material.BEDROCK).contains(floor))continue;
-            if(arena.getBlockAt(x,y+1,z).isPassable()&&arena.getBlockAt(x,y+2,z).isPassable())return new Location(arena,x+.5,y+1,z+.5);
-        }return null;
+            if(y+2>=arena.getMaxHeight())continue;
+            var floor=arena.getBlockAt(x,y,z);
+            if(!floor.getType().isSolid()||floor.getType().name().endsWith("_LEAVES")||Set.of(Material.MAGMA_BLOCK,Material.CACTUS,Material.POWDER_SNOW).contains(floor.getType()))continue;
+            var feet=arena.getBlockAt(x,y+1,z);var head=arena.getBlockAt(x,y+2,z);
+            if(!feet.isPassable()||!head.isPassable()||feet.isLiquid()||head.isLiquid())continue;
+            Location candidate=new Location(arena,x+.5,y+1,z+.5);
+            if(!border.isInside(candidate))continue;
+            double nearest=Double.POSITIVE_INFINITY;
+            for(UUID id:joined){
+                Location other=phase==Phase.JOINING?entryPositions.get(id):null;
+                Player p=Bukkit.getPlayer(id);
+                if(other==null&&p!=null&&p.getWorld()==arena)other=p.getLocation();
+                if(other!=null&&other.getWorld()==arena){double dx=candidate.getX()-other.getX(),dz=candidate.getZ()-other.getZ();nearest=Math.min(nearest,dx*dx+dz*dz);}
+            }
+            if(nearest==0)continue;
+            if(nearest>=spacing*spacing)return candidate;
+            if(nearest>bestDistance){best=candidate;bestDistance=nearest;}
+        }
+        return best;
     }
     private void prepareArena(){
             String name="minenight_event_"+UUID.randomUUID().toString().replace("-","");
@@ -215,7 +237,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         joined.removeIf(id->Bukkit.getPlayer(id)==null);
         alive.retainAll(joined);
         if(alive.size()<(soloTest?1:2)){announce("Event cancelled: not enough players.");finish(false);return;}
-        clearCountdown();
+        clearCountdown();entryPositions.clear();
         phase=Phase.RUNNING;elapsed=0;deaths=0;rekit=false;arena.setPVP(true);
         for(UUID id:alive){Player p=Bukkit.getPlayer(id);if(p!=null)p.sendTitle("§aFight!","",0,30,10);}
         announce("The event has started!");
@@ -254,7 +276,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     }
     private void tellParticipantsEnd(){for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null)tell(p,"Event finished. Use /event leave to return to spawn.");}}
     private void finish(boolean winner){
-        dropPositions.clear();
+        dropPositions.clear();entryPositions.clear();
         if(cleanupTask!=null){cleanupTask.cancel();cleanupTask=null;}
         placed.clear();
         clearCountdown();
@@ -299,7 +321,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         String name=e.getMessage().substring(1).split(" ")[0].toLowerCase(Locale.ROOT);
         if(!COMMANDS.contains(name)&&!Set.of("msg","tell","w","r","discord").contains(name)){e.setCancelled(true);tell(e.getPlayer(),"Leave the event before using this command.");}
     }
-    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void holdDuringDrop(PlayerMoveEvent e){if(phase!=Phase.DROPPING||arena==null||e.getPlayer().getWorld()!=arena||internal.contains(e.getPlayer().getUniqueId())||!joined.contains(e.getPlayer().getUniqueId())||e instanceof PlayerTeleportEvent)return;if(e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getY()!=e.getTo().getY()||e.getFrom().getZ()!=e.getTo().getZ())){Location l=e.getFrom().clone();l.setYaw(e.getTo().getYaw());l.setPitch(e.getTo().getPitch());e.setTo(l);}}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void holdDuringDrop(PlayerMoveEvent e){if((phase!=Phase.DROPPING&&phase!=Phase.JOINING)||arena==null||e.getPlayer().getWorld()!=arena||internal.contains(e.getPlayer().getUniqueId())||!joined.contains(e.getPlayer().getUniqueId())||e instanceof PlayerTeleportEvent)return;if(e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getY()!=e.getTo().getY()||e.getFrom().getZ()!=e.getTo().getZ())){Location l=e.getFrom().clone();l.setYaw(e.getTo().getYaw());l.setPitch(e.getTo().getPitch());e.setTo(l);}}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingInteract(PlayerInteractEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getPlayer().getWorld()))e.setCancelled(true);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingDrop(PlayerDropItemEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getPlayer().getWorld()))e.setCancelled(true);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingPickup(EntityPickupItemEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getEntity().getWorld()))e.setCancelled(true);}
