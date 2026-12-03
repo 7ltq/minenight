@@ -38,6 +38,12 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     private Setup active;
     private final Map<org.bukkit.Location,org.bukkit.block.BlockState> placed=new LinkedHashMap<>();
     private boolean manualBorder, eventFinished;
+    private final Map<UUID,Location> dropPositions=new HashMap<>();
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void armorDamage(PlayerItemDamageEvent e){
+        if(arena==null||e.getPlayer().getWorld()!=arena||!joined.contains(e.getPlayer().getUniqueId()))return;
+        String type=e.getItem().getType().name();
+        if(type.endsWith("_HELMET")||type.endsWith("_CHESTPLATE")||type.endsWith("_LEGGINGS")||type.endsWith("_BOOTS")||type.equals("ELYTRA")||type.equals("TURTLE_HELMET"))e.setCancelled(true);
+    }
     private void equip(Player p){if(!ledger.contains("kit.storage"))return;p.getInventory().setStorageContents(items("kit.storage",36));p.getInventory().setArmorContents(items("kit.armor",4));p.getInventory().setItemInOffHand(ledger.getItemStack("kit.offhand",new ItemStack(Material.AIR)));p.getEnderChest().clear();}
     private BukkitTask cleanupTask;
     private void cleanPlaced(){
@@ -248,6 +254,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
     }
     private void tellParticipantsEnd(){for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null)tell(p,"Event finished. Use /event leave to return to spawn.");}}
     private void finish(boolean winner){
+        dropPositions.clear();
         if(cleanupTask!=null){cleanupTask.cancel();cleanupTask=null;}
         placed.clear();
         clearCountdown();
@@ -292,6 +299,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         String name=e.getMessage().substring(1).split(" ")[0].toLowerCase(Locale.ROOT);
         if(!COMMANDS.contains(name)&&!Set.of("msg","tell","w","r","discord").contains(name)){e.setCancelled(true);tell(e.getPlayer(),"Leave the event before using this command.");}
     }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void holdDuringDrop(PlayerMoveEvent e){if(phase!=Phase.DROPPING||arena==null||e.getPlayer().getWorld()!=arena||internal.contains(e.getPlayer().getUniqueId())||!joined.contains(e.getPlayer().getUniqueId())||e instanceof PlayerTeleportEvent)return;if(e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getY()!=e.getTo().getY()||e.getFrom().getZ()!=e.getTo().getZ())){Location l=e.getFrom().clone();l.setYaw(e.getTo().getYaw());l.setPitch(e.getTo().getPitch());e.setTo(l);}}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingInteract(PlayerInteractEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getPlayer().getWorld()))e.setCancelled(true);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingDrop(PlayerDropItemEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getPlayer().getWorld()))e.setCancelled(true);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitingPickup(EntityPickupItemEvent e){if(phase==Phase.JOINING&&arena!=null&&arena.equals(e.getEntity().getWorld()))e.setCancelled(true);}
@@ -325,12 +333,13 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         int minZ=border.getCenter().getBlockZ()-half-2,maxZ=border.getCenter().getBlockZ()+half+2;
         if(half>250){tell(sender,"Border is too large.");return;}
         phase=Phase.DROPPING;world.setPVP(false);border.setSize(border.getSize());
-        for(UUID id:alive){Player p=Bukkit.getPlayer(id);if(p!=null){p.setAllowFlight(true);p.setFlying(true);}}
+        dropPositions.clear();
+        for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p!=null){Location original=p.getLocation();dropPositions.put(id,original.clone());if(alive.contains(id)){p.setAllowFlight(true);p.setFlying(true);}Location staging=original.clone();staging.setY(Math.max(world.getMaxHeight()+64,original.getY()+192));teleport(p,staging);p.setFallDistance(0);p.sendTitle("§9§lMineNight","§fPreparing arena...",0,40,5);}}
         announce("Dropping arena to "+(bedrock?"bedrock":"deepslate")+".");
         final int[] cursor={minX,minZ};
         dropTask=Bukkit.getScheduler().runTaskTimer(core(),()->{
             if(arena!=world||phase!=Phase.DROPPING){if(dropTask!=null)dropTask.cancel();dropTask=null;return;}
-            long deadline=System.nanoTime()+12_000_000L;
+            long deadline=System.nanoTime()+20_000_000L;
             for(int n=0;n<4096&&cursor[0]<=maxX&&(n==0||System.nanoTime()<deadline);n++){
                 int x=cursor[0],z=cursor[1];
                 int top=world.getHighestBlockYAt(x,z,HeightMap.WORLD_SURFACE);
@@ -340,7 +349,8 @@ public final class MineNightEvents extends MineNightModule implements Listener {
             }
             if(cursor[0]<=maxX)return;
             placed.clear();floorLevel=target;dropTask.cancel();dropTask=null;
-            for(UUID id:alive){Player p=Bukkit.getPlayer(id);if(p==null)continue;Location l=p.getLocation();l.setX(Math.max(minX+1,Math.min(maxX-1,l.getX())));l.setZ(Math.max(minZ+1,Math.min(maxZ-1,l.getZ())));l.setY(target+1);teleport(p,l);p.setFlying(false);p.setAllowFlight(false);p.setFallDistance(0);p.setNoDamageTicks(80);}
+            for(UUID id:joined){Player p=Bukkit.getPlayer(id);if(p==null)continue;Location l=dropPositions.getOrDefault(id,p.getLocation()).clone();l.setX(Math.max(minX+2.5,Math.min(maxX-2.5,l.getX())));l.setZ(Math.max(minZ+2.5,Math.min(maxZ-2.5,l.getZ())));l.setY(target+1);teleport(p,l);if(alive.contains(id)){p.setFlying(false);p.setAllowFlight(false);p.setFallDistance(0);p.setNoDamageTicks(80);}p.resetTitle();}
+            dropPositions.clear();
             Bukkit.getScheduler().runTaskLater(core(),()->{if(arena==world&&phase==Phase.DROPPING){phase=Phase.RUNNING;world.setPVP(true);announce("Fight!");}},1L);
         },1L,1L);
     }
