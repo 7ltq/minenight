@@ -21,12 +21,46 @@ import java.util.logging.Level;
 
 public final class MineNightPracticeSpawn extends de.minenight.allinone.MineNightModule implements Listener, CommandExecutor {
     private final MiniMessage mini = MiniMessage.miniMessage();
+    private org.bukkit.scheduler.BukkitTask snowTask;
+    private static final double SNOW_RADIUS = 100.0;
+
+    private void refreshSnow() {
+        if (snowTask != null) { snowTask.cancel(); snowTask = null; }
+        if (!"snow".equalsIgnoreCase(getConfig().getString("settings.weather", "clear"))) return;
+        snowTask = Bukkit.getScheduler().runTaskTimer(core(), () -> {
+            Location center = spawn();
+            if (center == null) return;
+            var random = java.util.concurrent.ThreadLocalRandom.current();
+            for (Player player : center.getWorld().getPlayers()) {
+                Location pos = player.getLocation();
+                double dx = pos.getX() - center.getX(), dz = pos.getZ() - center.getZ();
+                if (dx * dx + dz * dz > SNOW_RADIUS * SNOW_RADIUS) continue;
+                for (int i = 0; i < 24; i++) {
+                    double x = pos.getX() + random.nextDouble(-14, 14);
+                    double z = pos.getZ() + random.nextDouble(-14, 14);
+                    double sx = x - center.getX(), sz = z - center.getZ();
+                    if (sx * sx + sz * sz > SNOW_RADIUS * SNOW_RADIUS) continue;
+                    double y = pos.getY() + random.nextDouble(1, 12);
+                    Location flake = new Location(center.getWorld(), x, y, z);
+                    if (!center.getWorld().isChunkLoaded(flake.getBlockX() >> 4, flake.getBlockZ() >> 4)) continue;
+                    if (!flake.getBlock().isPassable()) continue;
+                    player.spawnParticle(org.bukkit.Particle.SNOWFLAKE, flake, 1, 0, 0, 0, 0.02);
+                }
+            }
+        }, 0L, 3L);
+    }
+
+    @Override public void onDisable() {
+        if (snowTask != null) { snowTask.cancel(); snowTask = null; }
+    }
     @Override public void onEnable() {
         saveDefaultConfig();
         migrateDefaultSpawnToVoid();
         Bukkit.getPluginManager().registerEvents(this, core());
         getCommand("prac").setExecutor(this);
         getCommand("spawn").setExecutor(this);
+        getCommand("mnspawn").setExecutor(this);
+        refreshSnow();
     }
     private void migrateDefaultSpawnToVoid() {
         String configuredWorld = getConfig().getString("spawn.world", "world");
@@ -140,6 +174,22 @@ public final class MineNightPracticeSpawn extends de.minenight.allinone.MineNigh
                 location.getX(), location.getY(), location.getZ());
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String alias, String[] args) {
+        if (command.getName().equalsIgnoreCase("mnspawn")) {
+            if (!sender.hasPermission("minenightspawn.admin")) { tell(sender, "no-permission"); return true; }
+            if (args.length != 2 || !args[0].equalsIgnoreCase("weather")) { tell(sender, "weather-usage"); return true; }
+            String mode = args[1].toLowerCase(Locale.ROOT);
+            if (mode.equals("status")) {
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Spawn weather: " + getConfig().getString("settings.weather", "clear")));
+                return true;
+            }
+            if (mode.equals("off")) mode = "clear";
+            if (!mode.equals("snow") && !mode.equals("clear")) { tell(sender, "weather-usage"); return true; }
+            getConfig().set("settings.weather", mode);
+            saveConfig();
+            refreshSnow();
+            tell(sender, mode.equals("snow") ? "weather-snow" : "weather-clear");
+            return true;
+        }
         if (command.getName().equalsIgnoreCase("prac")) {
             if (!sender.hasPermission("minenightspawn.admin")) { tell(sender,"no-permission"); return true; }
             if (!(sender instanceof Player player)) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Player only.")); return true; }

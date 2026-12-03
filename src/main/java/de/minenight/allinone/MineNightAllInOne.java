@@ -75,7 +75,7 @@ public final class MineNightAllInOne extends JavaPlugin implements Listener {
         MineNightVoteListener voting = new MineNightVoteListener(this);
         voting.register();
         MineNightTabCompleter suggestions = new MineNightTabCompleter();
-        for (String name : java.util.List.of("tpa", "tpahere", "tpaccept", "tpadecline", "prac", "spawn", "mntab", "mnperf", "rtpq", "settings", "back", "announcement")) {
+        for (String name : java.util.List.of("tpa", "tpahere", "tpaccept", "tpadecline", "prac", "spawn", "mnspawn", "mntab", "mnperf", "rtpq", "settings", "back", "announcement")) {
             var registered = getCommand(name);
             if (registered != null) registered.setTabCompleter(suggestions);
         }

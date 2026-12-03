@@ -19,6 +19,11 @@ public final class MineNightTabCompleter implements TabCompleter {
         List<String> options = switch (name) {
             case "tpa", "tpahere" -> args.length == 1 ? players(sender) : List.of();
             case "tpaccept", "tpadecline" -> args.length == 1 ? players(sender) : List.of();
+            case "mnspawn" -> sender.hasPermission("minenightspawn.admin") ? switch (args.length) {
+                case 1 -> List.of("weather");
+                case 2 -> equalsIgnoreCase(args[0], "weather") ? List.of("snow", "clear", "off", "status") : List.of();
+                default -> List.of();
+            } : List.of();
             case "prac" -> sender.hasPermission("minenightspawn.admin") ? switch (args.length) {
                 case 1 -> List.of("spawn");
                 case 2 -> equalsIgnoreCase(args[0], "spawn") ? List.of("set") : List.of();

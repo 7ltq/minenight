@@ -188,6 +188,10 @@ commands:
   rtpq:
     usage: /rtpq
     permission: minenightrtpq.use
+  mnspawn:
+    description: Manage spawn weather
+    usage: /mnspawn weather <snow|clear|status>
+    permission: minenightspawn.admin
   prac:
     usage: /prac spawn set here
     permission: minenightspawn.admin
