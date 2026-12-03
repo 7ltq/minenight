@@ -16,6 +16,9 @@ softdepend:
 commands:
   drop:
     usage: /drop <deepslate|bedrock>
+  mnevent:
+    usage: /mnevent kit create
+    permission: minenight.events.admin
   event:
     usage: /event [leave|create|start]
   eventsettings:
