@@ -85,7 +85,7 @@ public final class MineNightEvents extends MineNightModule implements Listener {
         host=owner==null?null:owner.getUniqueId();biome=type;seconds=wait;phase=Phase.JOINING;
         if(owner!=null&&!admin(s)){int old=ledger.getInt(quotaPath);ledger.set(quotaPath,old+1);if(!saveLedger()){ledger.set(quotaPath,old);phase=Phase.IDLE;host=null;tell(s,"Could not save event quota.");return false;}}
         announce("A "+type+" solo event starts in "+seconds+" seconds. Click to join or use /event.");
-        for(Player p:Bukkit.getOnlinePlayers())p.sendMessage(net.kyori.adventure.text.Component.text("[Join Event]").color(net.kyori.adventure.text.format.NamedTextColor.AQUA).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/event")));
+        for(Player p:Bukkit.getOnlinePlayers())p.sendMessage(MineNightMessages.format(net.kyori.adventure.text.Component.text("Join Event").color(net.kyori.adventure.text.format.NamedTextColor.AQUA).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/event"))));
         return true;
     }
     private String key(UUID id){return "restore."+id;}
