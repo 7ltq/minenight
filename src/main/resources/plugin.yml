@@ -165,6 +165,10 @@ commands:
   banlist:
     description: List MineNight active bans.
     permission: minenight.moderation.staff
+  nightvision:
+    aliases: [nightvison, nv]
+    description: Toggle personal Night Vision.
+    usage: /nightvision [on|off]
   settings:
     description: Open your personal chat and teleport request preferences.
     usage: /settings
