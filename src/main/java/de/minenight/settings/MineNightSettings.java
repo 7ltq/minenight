@@ -119,6 +119,24 @@ public final class MineNightSettings extends MineNightModule implements Listener
         saveData();
         player.sendMessage(de.minenight.allinone.MineNightMessages.format("Night Vision " + (enabled ? "§aenabled." : "§cdisabled.")));
     }
+    // Prevent the totem's vanilla effect-clear from ever removing our Night Vision.
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onTotemEffectClear(org.bukkit.event.entity.EntityPotionEffectEvent event) {
+        if (event.getCause() != org.bukkit.event.entity.EntityPotionEffectEvent.Cause.TOTEM
+                || event.getModifiedType() != PotionEffectType.NIGHT_VISION
+                || !(event.getEntity() instanceof Player player)
+                || !nightVision.contains(player.getUniqueId())) return;
+        if (event.getAction() == org.bukkit.event.entity.EntityPotionEffectEvent.Action.CLEARED
+                || event.getAction() == org.bukkit.event.entity.EntityPotionEffectEvent.Action.REMOVED)
+            event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTotemResurrect(org.bukkit.event.entity.EntityResurrectEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !nightVision.contains(player.getUniqueId())) return;
+        Bukkit.getScheduler().runTask(core(), () -> { if (player.isOnline()) applyNightVision(player); });
+    }
+
     @EventHandler public void onJoin(PlayerJoinEvent event) { applySettings(event.getPlayer()); }
     @EventHandler public void onWorldChange(PlayerChangedWorldEvent event) { applySettings(event.getPlayer()); }
     @EventHandler public void onRespawn(PlayerRespawnEvent event) {
