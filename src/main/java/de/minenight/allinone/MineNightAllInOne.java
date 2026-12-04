@@ -26,6 +26,7 @@ public final class MineNightAllInOne extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         for (World world : getServer().getWorlds()) disableLocatorBar(world);
         register("perms", new de.minenightperms.MineNightPerms());
+        register("maintenance", new MaintenanceModule());
         register("tab", new de.minenight.tab.MineNightTab());
         register("performance", new de.minenight.performance.MineNightPerformance());
         register("playeroptimizer", new de.minenight.playeroptimizer.MineNightPlayerOptimizer());
