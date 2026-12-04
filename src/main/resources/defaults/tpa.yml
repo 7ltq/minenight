@@ -3,7 +3,6 @@ settings:
   request-expiry-seconds: 60
 
 messages:
-  prefix: '<bold><gradient:#4B63C4:#91B2FF>MineNight</gradient></bold> <#8298C4>» <reset>'
   players-only: '<#6685E8>Only players can use this command.'
   usage-tpa: '<#B7C7E8>Usage: <white>/tpa <player>'
   usage-tpahere: '<#B7C7E8>Usage: <white>/tpahere <player>'
@@ -17,8 +16,8 @@ messages:
   sent-here: '<#B7C7E8>Asked <white>{player} <#B7C7E8>to teleport to you.'
   received: '<white>{player} <#B7C7E8>sent you a teleport request.'
   received-here: '<white>{player} <#B7C7E8>requested that you teleport to them.'
-  accept-button: '<bold><gradient:#79C9FF:#FFFFFF>[ACCEPT]</gradient></bold>'
-  decline-button: '<bold><gradient:#FF7474:#FFB0B0>[DECLINE]</gradient></bold>'
+  accept-button: '<bold><gradient:#79C9FF:#FFFFFF>ACCEPT</gradient></bold>'
+  decline-button: '<bold><gradient:#FF7474:#FFB0B0>DECLINE</gradient></bold>'
   no-request: '<#6685E8>You have no matching pending teleport requests.'
   declined-receiver: '<#B7C7E8>Declined the request from <white>{player}<#B7C7E8>.'
   declined-sender: '<white>{player} <#6685E8>declined your teleport request.'
@@ -28,7 +27,6 @@ messages:
   expired-receiver: '<#B7C7E8>The teleport request from <white>{player} <#B7C7E8>has expired.'
   offline-before-teleport: '<#6685E8>Teleport failed because a player disconnected.'
   teleport-failed: '<#6685E8>Teleportation failed.'
-  usage-auto: '<#B7C7E8>Usage: <white>/tpauto'
   auto-enabled: '<#91B2FF>Automatic teleport request acceptance enabled.'
   auto-disabled: '<#B7C7E8>Automatic teleport request acceptance disabled.'
   auto-accepted-sender: '<#B7C7E8>{player} automatically accepted your teleport request.'

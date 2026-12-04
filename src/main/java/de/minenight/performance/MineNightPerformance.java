@@ -3,7 +3,10 @@ package de.minenight.performance;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
-import org.bukkit.Chunk;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
+import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
@@ -22,8 +25,10 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerCommandSendEvent;
-import org.bukkit.event.world.ChunkLoadEvent;
-import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.event.entity.ItemMergeEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -38,6 +43,10 @@ import java.util.UUID;
 public final class MineNightPerformance extends de.minenight.allinone.MineNightModule implements Listener {
     private final Map<UUID, Item> trackedItems = new HashMap<>();
     private final Map<UUID, Long> itemFirstSeen = new HashMap<>();
+    private static final NamespacedKey ITEM_FIRST_SEEN = new NamespacedKey("minenight", "item_first_seen");
+    private BukkitTask reconcileTask;
+    private MineNightEntityCleanup entityCleanup;
+    private long discoveredByReconcile;
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
     private BukkitTask sweepTask;
     private int despawnTicks;
@@ -57,28 +66,41 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
     private boolean blockDropsEnabled;
     private Set<String> dropExcludedWorlds;
     private long suppressedBlockDrops;
-    private final Map<String, Long> recentlyBrokenBlocks = new HashMap<>();
-    private long lastBrokenCleanup;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        // Upgrade the old 15-second default without overriding customized values.
-        if (getConfig().getInt("items.despawn-seconds", 10) == 15) {
-            getConfig().set("items.despawn-seconds", 10);
-            saveConfig();
-        }
+        migrateEntityCleanup();
         loadOptions();
         Bukkit.getPluginManager().registerEvents(this, core());
+        entityCleanup = new MineNightEntityCleanup(this);
+        entityCleanup.start();
         getLogger().info("MineNightPerformance enabled. Item despawn: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn; " + spawnDespawnTicks / 20 + " seconds at spawn" : "disabled"));
     }
 
     @Override
     public void onDisable() {
+        if (entityCleanup != null) entityCleanup.stop();
         if (sweepTask != null) sweepTask.cancel();
+        if (reconcileTask != null) reconcileTask.cancel();
+        sweepTask = null;
+        reconcileTask = null;
         trackedItems.clear();
         itemFirstSeen.clear();
-        recentlyBrokenBlocks.clear();
+    }
+
+    private void migrateEntityCleanup() {
+        if (getConfig().contains("entity-cleanup.migrated", true)) return;
+        java.io.File legacy = new java.io.File(core().getDataFolder(), "entitycleanup/config.yml");
+        if (legacy.isFile()) {
+            var old = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(legacy);
+            for (String key : java.util.List.of("enabled", "on-teleport", "on-disconnect", "on-respawn", "minimum-teleport-distance-blocks", "max-tracked-per-player")) {
+                if (!getConfig().contains("entity-cleanup." + key, true) && old.contains(key, true))
+                    getConfig().set("entity-cleanup." + key, old.get(key));
+            }
+        }
+        getConfig().set("entity-cleanup.migrated", true);
+        saveConfig();
     }
 
     private void loadOptions() {
@@ -99,14 +121,15 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         blockPluginCommands = getConfig().getBoolean("commands.block-plugin-list", true);
         hidePluginCommands = getConfig().getBoolean("commands.hide-plugin-list-suggestions", true);
         if (sweepTask != null) sweepTask.cancel();
+        if (reconcileTask != null) reconcileTask.cancel();
+        sweepTask = null;
+        reconcileTask = null;
         trackedItems.clear();
         itemFirstSeen.clear();
         if (despawnEnabled) {
-            for (World world : Bukkit.getWorlds()) {
-                if (excludedWorlds.contains(world.getName().toLowerCase(Locale.ROOT))) continue;
-                for (Item item : world.getEntitiesByClass(Item.class)) track(item);
-            }
+            reconcileItems();
             sweepTask = Bukkit.getScheduler().runTaskTimer(core(), this::sweepItems, 5L, 5L);
+            reconcileTask = Bukkit.getScheduler().runTaskTimer(core(), this::reconcileItems, 40L, 40L);
         }
     }
 
@@ -116,13 +139,42 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         return result;
     }
 
+    private boolean eligible(Item item) {
+        return despawnEnabled
+            && !excludedWorlds.contains(item.getWorld().getName().toLowerCase(Locale.ROOT))
+            && !excludedMaterials.contains(item.getItemStack().getType().name().toLowerCase(Locale.ROOT));
+    }
+
     private void track(Item item) {
-        if (!despawnEnabled || !item.isValid()) return;
-        if (excludedWorlds.contains(item.getWorld().getName().toLowerCase(Locale.ROOT))) return;
-        if (excludedMaterials.contains(item.getItemStack().getType().name().toLowerCase(Locale.ROOT))) return;
+        if (!eligible(item) || item.isDead()) return;
         UUID id = item.getUniqueId();
         trackedItems.put(id, item);
-        itemFirstSeen.putIfAbsent(id, System.currentTimeMillis() - Math.max(0L, (long) item.getTicksLived() * 50L));
+        if (itemFirstSeen.containsKey(id)) return;
+        long now = System.currentTimeMillis();
+        Long saved = item.getPersistentDataContainer().get(ITEM_FIRST_SEEN, PersistentDataType.LONG);
+        long first = saved != null && saved > 0 && saved <= now
+            ? saved : now - Math.max(0L, (long) item.getTicksLived() * 50L);
+        itemFirstSeen.put(id, first);
+        item.getPersistentDataContainer().set(ITEM_FIRST_SEEN, PersistentDataType.LONG, first);
+    }
+
+    private void untrack(Item item) {
+        UUID id = item.getUniqueId();
+        trackedItems.remove(id);
+        itemFirstSeen.remove(id);
+    }
+
+    private void reconcileItems() {
+        if (!despawnEnabled) return;
+        for (World world : Bukkit.getWorlds()) {
+            if (excludedWorlds.contains(world.getName().toLowerCase(Locale.ROOT))) continue;
+            for (Item item : world.getEntitiesByClass(Item.class)) {
+                if (!trackedItems.containsKey(item.getUniqueId()) && eligible(item) && item.isValid()) {
+                    track(item);
+                    discoveredByReconcile++;
+                }
+            }
+        }
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
@@ -130,25 +182,48 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         track(event.getEntity());
     }
 
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onPlayerDrop(PlayerDropItemEvent event) {
+        track(event.getItemDrop());
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onChunkLoad(ChunkLoadEvent event) {
+    public void onEntityAdded(EntityAddToWorldEvent event) {
+        if (event.getEntity() instanceof Item item) track(item);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntityRemoved(EntityRemoveFromWorldEvent event) {
+        if (event.getEntity() instanceof Item item) untrack(item);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
         if (!despawnEnabled) return;
-        if (excludedWorlds.contains(event.getWorld().getName().toLowerCase(Locale.ROOT))) return;
-        Chunk chunk = event.getChunk();
-        for (Entity entity : chunk.getEntities()) {
+        for (Entity entity : event.getEntities()) {
             if (entity instanceof Item item) track(item);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onChunkUnload(ChunkUnloadEvent event) {
-        if (!despawnEnabled) return;
-        for (Entity entity : event.getChunk().getEntities()) {
-            if (!(entity instanceof Item)) continue;
-            UUID id = entity.getUniqueId();
-            trackedItems.remove(id);
-            itemFirstSeen.remove(id);
+    public void onEntitiesUnload(EntitiesUnloadEvent event) {
+        for (Entity entity : event.getEntities()) {
+            if (entity instanceof Item item) untrack(item);
         }
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onItemMerge(ItemMergeEvent event) {
+        Item source = event.getEntity();
+        Item target = event.getTarget();
+        if (!eligible(target)) return;
+        track(source);
+        track(target);
+        long now = System.currentTimeMillis();
+        long first = Math.min(itemFirstSeen.getOrDefault(source.getUniqueId(), now),
+            itemFirstSeen.getOrDefault(target.getUniqueId(), now));
+        itemFirstSeen.put(target.getUniqueId(), first);
+        target.getPersistentDataContainer().set(ITEM_FIRST_SEEN, PersistentDataType.LONG, first);
     }
 
     private void sweepItems() {
@@ -163,16 +238,16 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             Map.Entry<UUID, Item> entry = iterator.next();
             Item item = entry.getValue();
             UUID id = entry.getKey();
-            if (!item.isValid() || item.isDead()) {
+            if (!item.isValid() || item.isDead() || !eligible(item)) {
                 iterator.remove();
                 itemFirstSeen.remove(id);
                 continue;
             }
             long ageMillis = Math.max(0L, now - itemFirstSeen.getOrDefault(id, now));
             if (ageMillis >= itemDespawnTicks(item, configuredSpawn) * 50L) {
-                item.remove();
                 iterator.remove();
                 itemFirstSeen.remove(id);
+                item.remove();
                 removedItems++;
             }
         }
@@ -203,79 +278,60 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         return blockDropsEnabled && !dropExcludedWorlds.contains(world.getName().toLowerCase(Locale.ROOT));
     }
 
+    private boolean tierBlockDrops(org.bukkit.Location location) {
+        return core().module("tiertest") instanceof de.minenight.tiertest.TierTestModule tier
+            && tier.allowsBlockDrops(location);
+    }
+
+    private boolean tierBlockDrops(org.bukkit.entity.Player player, org.bukkit.Location location) {
+        return core().module("tiertest") instanceof de.minenight.tiertest.TierTestModule tier
+            && tier.allowsBlockDrops(player, location);
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (!blockDropsIn(event.getBlock().getWorld())) return;
+        if (!blockDropsIn(event.getBlock().getWorld()) || tierBlockDrops(event.getPlayer(), event.getBlock().getLocation())) return;
         event.setDropItems(false);
         suppressedBlockDrops++;
-        markBroken(event.getBlock().getLocation());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockDropItem(BlockDropItemEvent event) {
-        if (!blockDropsIn(event.getBlock().getWorld())) return;
+        if (!blockDropsIn(event.getBlock().getWorld()) || tierBlockDrops(event.getPlayer(), event.getBlock().getLocation())) return;
         event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
-        if (!blockDropsIn(event.getLocation().getWorld())) return;
+        if (!blockDropsIn(event.getLocation().getWorld()) || tierBlockDrops(event.getLocation())) return;
         event.setYield(0.0f);
         suppressedBlockDrops += event.blockList().size();
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
-        if (!blockDropsIn(event.getBlock().getWorld())) return;
+        if (!blockDropsIn(event.getBlock().getWorld()) || tierBlockDrops(event.getBlock().getLocation())) return;
         event.setYield(0.0f);
         suppressedBlockDrops += event.blockList().size();
     }
 
-    private String brokenKey(org.bukkit.Location location) {
-        return location.getWorld().getUID() + ":" + location.getBlockX() + ":" + location.getBlockY() + ":" + location.getBlockZ();
-    }
-
-    private void markBroken(org.bukkit.Location location) {
-        recentlyBrokenBlocks.put(brokenKey(location), System.currentTimeMillis() + 250L);
-        if (recentlyBrokenBlocks.size() > 4096 || System.currentTimeMillis() - lastBrokenCleanup > 1000L) {
-            lastBrokenCleanup = System.currentTimeMillis();
-            recentlyBrokenBlocks.entrySet().removeIf(entry -> entry.getValue() < lastBrokenCleanup);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onBlockItemSpawn(ItemSpawnEvent event) {
-        Item item = event.getEntity();
-        if (!blockDropsIn(item.getWorld())) return;
-        org.bukkit.Location location = item.getLocation();
-        long now = System.currentTimeMillis();
-        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-            String key = brokenKey(location.clone().add(x, y, z));
-            Long expires = recentlyBrokenBlocks.get(key);
-            if (expires != null && expires >= now) {
-                event.setCancelled(true);
-                return;
-            }
-        }
-    }
-
     private void sendDropStatus(CommandSender sender) {
-        sender.sendMessage(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Block drops: "
-            + (blockDropsEnabled ? "<#6685E8>DISABLED" : "<#91B2FF>ENABLED") + "<#B7C7E8>. Suppressed blocks: <white>" + suppressedBlockDrops));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#B7C7E8>Block drops: "
+            + (blockDropsEnabled ? "<#6685E8>DISABLED" : "<#91B2FF>ENABLED") + "<#B7C7E8>. Suppressed blocks: <white>" + suppressedBlockDrops)));
     }
 
     private boolean runNoBlockDrops(CommandSender sender, String[] args) {
         if (sender instanceof Player player && !player.isOp()) {
-            sender.sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>No permission.")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>No permission."))));
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
             sendDropStatus(sender);
-            sender.sendMessage("Usage: /noblockdrops <on|off|status>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf drops <on|off|status>"));
             return true;
         }
         if (!args[0].equalsIgnoreCase("on") && !args[0].equalsIgnoreCase("off")) {
-            sender.sendMessage("Usage: /noblockdrops <on|off|status>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf drops <on|off|status>"));
             return true;
         }
         blockDropsEnabled = args[0].equalsIgnoreCase("on");
@@ -285,35 +341,23 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         return true;
     }
 
-    private boolean runNo(CommandSender sender, String[] args) {
-        if (args.length >= 2 && args[0].equalsIgnoreCase("block") && args[1].equalsIgnoreCase("drop")) {
-            return runNoBlockDrops(sender, java.util.Arrays.copyOfRange(args, 2, args.length));
-        }
-        if (sender instanceof Player player && !player.isOp()) {
-            sender.sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>No permission.")));
-            return true;
-        }
-        sender.sendMessage("Usage: /no block drop <on|off|status>");
-        return true;
-    }
-
     private void sendMobStatus(CommandSender sender) {
-        sender.sendMessage(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» <#B7C7E8>Mob spawning: "
-            + (noMobsEnabled ? "<#6685E8>BLOCKED" : "<#91B2FF>ALLOWED") + "<#B7C7E8>. Blocked so far: <white>" + blockedMobs));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#B7C7E8>Mob spawning: "
+            + (noMobsEnabled ? "<#6685E8>BLOCKED" : "<#91B2FF>ALLOWED") + "<#B7C7E8>. Blocked so far: <white>" + blockedMobs)));
     }
 
     private boolean runNoMobs(CommandSender sender, String[] args) {
         if (sender instanceof Player player && !player.isOp()) {
-            sender.sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command.")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command."))));
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
             sendMobStatus(sender);
-            sender.sendMessage("Usage: /nomobs <on|off|status>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf mobs <on|off|status>"));
             return true;
         }
         if (!args[0].equalsIgnoreCase("on") && !args[0].equalsIgnoreCase("off")) {
-            sender.sendMessage("Usage: /nomobs <on|off|status>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf mobs <on|off|status>"));
             return true;
         }
         noMobsEnabled = args[0].equalsIgnoreCase("on");
@@ -336,7 +380,7 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
         if (!blockPluginCommands || event.getPlayer().isOp()) return;
         if (!isPluginListCommand(event.getMessage())) return;
         event.setCancelled(true);
-        event.getPlayer().sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command.")));
+        event.getPlayer().sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command."))));
     }
 
     @EventHandler
@@ -347,9 +391,11 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (command.getName().equalsIgnoreCase("nomobs")) return runNoMobs(sender, args);
-        if (command.getName().equalsIgnoreCase("noblockdrops")) return runNoBlockDrops(sender, args);
-        if (command.getName().equalsIgnoreCase("no")) return runNo(sender, args);
+        if (args.length > 0 && args[0].equalsIgnoreCase("optimizer")) {
+            if (core().module("playeroptimizer") instanceof de.minenight.playeroptimizer.MineNightPlayerOptimizer optimizer)
+                return optimizer.onCommand(sender, command, label, java.util.Arrays.copyOfRange(args, 1, args.length));
+            return true;
+        }
         if (!(sender instanceof Player player) || player.isOp()) {
             if (args.length > 0 && args[0].equalsIgnoreCase("drops")) {
                 return runNoBlockDrops(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
@@ -360,22 +406,23 @@ public final class MineNightPerformance extends de.minenight.allinone.MineNightM
             if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
                 reloadConfig();
                 loadOptions();
-                sender.sendMessage(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#B7C7E8>» <#91B2FF>Configuration reloaded."));
+                if (entityCleanup != null) entityCleanup.reload();
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#91B2FF>Configuration reloaded.")));
                 return true;
             }
             Runtime runtime = Runtime.getRuntime();
             long used = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024);
             long allocated = runtime.totalMemory() / (1024 * 1024);
             long max = runtime.maxMemory() / (1024 * 1024);
-            sender.sendMessage(miniMessage.deserialize("<gradient:#4B63C4:#91B2FF>MineNight Performance</gradient>"));
-            sender.sendMessage("Memory: " + used + " / " + allocated + " MiB allocated (max " + max + " MiB)");
-            sender.sendMessage("Tracked dropped items: " + trackedItems.size() + " | Removed: " + removedItems);
-            sender.sendMessage("Item lifetime: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn, " + spawnDespawnTicks / 20 + " seconds within " + Math.sqrt(spawnRadiusSquared) + " blocks of /prac spawn" : "disabled"));
-            sender.sendMessage("Mob spawning: " + (noMobsEnabled ? "blocked" : "allowed") + " | Spawns blocked: " + blockedMobs);
-            sender.sendMessage("Block drops: " + (blockDropsEnabled ? "disabled" : "enabled") + " | Suppressed blocks: " + suppressedBlockDrops);
-            sender.sendMessage("Usage: /mnperf [reload|mobs on|mobs off|mobs status|drops on|drops off|drops status]");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize("<#B7C7E8>Performance")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Memory: " + used + " / " + allocated + " MiB allocated (max " + max + " MiB)"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tracked dropped items: " + trackedItems.size() + " | Removed: " + removedItems + " | Recovered tracking: " + discoveredByReconcile));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Item lifetime: " + (despawnEnabled ? despawnTicks / 20 + " seconds outside spawn, " + spawnDespawnTicks / 20 + " seconds within " + Math.sqrt(spawnRadiusSquared) + " blocks of /prac spawn" : "disabled")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Mob spawning: " + (noMobsEnabled ? "blocked" : "allowed") + " | Spawns blocked: " + blockedMobs));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Block drops: " + (blockDropsEnabled ? "disabled" : "enabled") + " | Suppressed blocks: " + suppressedBlockDrops));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnperf [reload|mobs on|mobs off|mobs status|drops on|drops off|drops status|optimizer [reload]]"));
         } else {
-            sender.sendMessage(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command.")));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(miniMessage.deserialize(getConfig().getString("messages.no-permission", "<#6685E8>You do not have permission to use this command."))));
         }
         return true;
     }

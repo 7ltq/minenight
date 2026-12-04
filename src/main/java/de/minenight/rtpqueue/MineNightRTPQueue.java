@@ -33,14 +33,14 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModule implements Listener, CommandExecutor {
     private static final String DUEL_TAG = "minenight_rtpq_duel";
-    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "end");
+    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "cherry");
     private static final Map<String, String> GENERATED_WORLD_NAMES = Map.of(
             "plain", "plains_world",
             "snow", "snow_world",
             "desert", "desert_world",
             "mushroom", "mushroom_world",
             "badlands", "badlands_world",
-            "end", "end_world"
+            "cherry", "cherry_world"
     );
     private final MiniMessage mini = MiniMessage.miniMessage();
     private final ArrayDeque<UUID> waiting = new ArrayDeque<>();
@@ -54,6 +54,10 @@ public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModu
     @Override public void onEnable() {
         saveDefaultConfig();
         upgradeLegacyWorldNames();
+        if (getConfig().contains("worlds.end", true)) {
+            getConfig().set("worlds.end", null);
+            saveConfig();
+        }
         getCommand("rtpq").setExecutor(this);
         Bukkit.getPluginManager().registerEvents(this, core());
     }
@@ -64,7 +68,7 @@ public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModu
                 "desert", "desert_world",
                 "mushroom", "mushroom_world",
                 "badlands", "badlands_world",
-                "end", "end_world"
+            "cherry", "cherry_world"
         );
         boolean changed = false;
         for (var entry : legacy.entrySet()) {
@@ -89,12 +93,14 @@ public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModu
         if (!(sender instanceof Player player)) { say(sender,"player-only"); return true; }
         if (!player.hasPermission("minenightrtpq.use")) { say(player,"no-permission"); return true; }
         UUID id = player.getUniqueId();
+        if (de.minenight.tiertest.TierTestModule.locked(player)) { player.sendMessage(de.minenight.allinone.MineNightMessages.format("§cYou are in a tier test.")); return true; }
         if (opponent.containsKey(id)) { say(player,"matched","{opponent}",name(opponent.get(id))); return true; }
         if (preparing.contains(id)) { say(player,"preparing"); return true; }
         if (waiting.remove(id)) { say(player,"left"); return true; }
         if (getConfig().getBoolean("settings.require-practice-spawn", true) && practiceSpawn() == null) { say(player,"no-spawn"); return true; }
         waiting.add(id); say(player,"queued"); matchNext(); return true;
     }
+    public boolean isBusy(UUID id) { return waiting.contains(id) || reserved.contains(id) || preparing.contains(id) || opponent.containsKey(id) || respawning.contains(id); }
     private String name(UUID id) {
         Player player = Bukkit.getPlayer(id);
         return player == null ? "Offline" : player.getName();
@@ -255,8 +261,8 @@ public final class MineNightRTPQueue extends de.minenight.allinone.MineNightModu
         }
     }
     private void say(CommandSender sender,String key,String... substitutions) {
-        String value=getConfig().getString("messages.prefix","")+getConfig().getString("messages."+key,"<#6685E8>"+key);
+        String value=getConfig().getString("messages."+key,"<#6685E8>"+key);
         for (int i=0;i+1<substitutions.length;i+=2) value=value.replace(substitutions[i],substitutions[i+1]);
-        sender.sendMessage(mini.deserialize(value));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mini.deserialize(value)));
     }
 }

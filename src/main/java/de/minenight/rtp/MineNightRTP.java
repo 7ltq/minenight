@@ -35,14 +35,15 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class MineNightRTP extends de.minenight.allinone.MineNightModule implements Listener, CommandExecutor, TabCompleter {
-    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "end");
+    private static final List<String> BIOMES = List.of("plain", "snow", "desert", "mushroom", "badlands", "cherry", "flat");
     private static final java.util.Map<String, String> GENERATED_WORLD_NAMES = java.util.Map.of(
             "plain", "plains_world",
             "snow", "snow_world",
             "desert", "desert_world",
             "mushroom", "mushroom_world",
             "badlands", "badlands_world",
-            "end", "end_world"
+            "cherry", "cherry_world",
+            "flat", "flat_world"
     );
     private final MiniMessage mm = MiniMessage.miniMessage();
     private final Set<UUID> inProgress = new HashSet<>();
@@ -51,8 +52,9 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     public void onEnable() {
         saveDefaultConfig();
         upgradeLegacyIcons();
+        upgradeLayout();
         upgradeLegacyWorldNames();
-        ensureEndDestination();
+        removeEndDestination();
         Bukkit.getPluginManager().registerEvents(this, core());
         for (String command : List.of("rtp", "rtpgui", "rtpreload")) {
             var registered = getCommand(command);
@@ -63,6 +65,20 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         }
     }
 
+    private void upgradeLayout() {
+        boolean changed=false;
+        for(String biome:BIOMES){
+            String path="destinations."+biome+".slot";
+            if(getConfig().getInt(path,-1)!=defaultSlot(biome)){getConfig().set(path,defaultSlot(biome));changed=true;}
+        }
+        String p="destinations.flat.";
+        if(!getConfig().contains(p+"world",true)){
+            getConfig().set(p+"world","flat_world");getConfig().set(p+"enabled",true);
+            getConfig().set(p+"icon","NETHERITE_BLOCK");getConfig().set(p+"display-name","<#91B2FF>Flat");getConfig().set(p+"plain-name","Flat");
+            changed=true;
+        }
+        if(changed)saveConfig();
+    }
     private void upgradeLegacyWorldNames() {
         java.util.Map<String, String> legacy = java.util.Map.of(
                 "plain", "plains_world",
@@ -70,7 +86,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
                 "desert", "desert_world",
                 "mushroom", "mushroom_world",
                 "badlands", "badlands_world",
-                "end", "end_world"
+            "cherry", "cherry_world"
         );
         boolean changed = false;
         for (var entry : legacy.entrySet()) {
@@ -86,15 +102,11 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         if (changed) saveConfig();
     }
 
-    private void ensureEndDestination() {
-        if (getConfig().getConfigurationSection("destinations.end") != null) return;
-        getConfig().set("destinations.end.enabled", true);
-        getConfig().set("destinations.end.world", "end_world");
-        getConfig().set("destinations.end.display-name", "<#91B2FF>The End");
-        getConfig().set("destinations.end.plain-name", "The End");
-        getConfig().set("destinations.end.icon", "END_STONE");
-        getConfig().set("destinations.end.slot", 22);
-        saveConfig();
+    private void removeEndDestination() {
+        if (getConfig().contains("destinations.end", true)) {
+            getConfig().set("destinations.end", null);
+            saveConfig();
+        }
     }
 
     private void upgradeLegacyIcons() {
@@ -132,7 +144,9 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
                 return true;
             }
             reloadConfig();
+            upgradeLayout();
             upgradeLegacyWorldNames();
+            removeEndDestination();
             reply(sender, "reloaded");
             return true;
         }
@@ -168,7 +182,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!command.getName().equalsIgnoreCase("rtp") || args.length != 1 || !sender.hasPermission("minenightrtp.use")) return List.of();
         String prefix = args[0].toLowerCase(Locale.ROOT);
-        return List.of("plains", "snow", "desert", "mushroom", "badlands", "end")
+        return List.of("plains", "snow", "desert", "mushroom", "badlands", "cherry", "flat")
                 .stream().filter(b -> b.startsWith(prefix)).toList();
     }
 
@@ -185,21 +199,20 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         }
         for (String biome : BIOMES) {
             ConfigurationSection section = getConfig().getConfigurationSection("destinations." + biome);
-            if (section == null) continue;
-            int slot = section.getInt("slot", defaultSlot(biome));
+            if (section == null || !section.getBoolean("enabled",true)) continue;
+            int slot = defaultSlot(biome);
             if (slot < 0 || slot >= 27) continue;
             Material material = Material.matchMaterial(section.getString("icon", defaultIcon(biome)));
             if (material == null || !material.isItem()) material = Material.GRASS_BLOCK;
             ItemStack item = new ItemStack(material);
             ItemMeta meta = item.getItemMeta();
-            meta.displayName(format(section.getString("display-name", biome)));
+            Component name = format(section.getString("display-name", biome));
             String worldName = section.getString("world", "");
-            if (Bukkit.getWorld(worldName) == null) continue;
+            boolean loaded=Bukkit.getWorld(worldName)!=null;
             List<Component> lore = new ArrayList<>();
-            for (String line : getConfig().getStringList("gui.lore")) {
-                lore.add(format(line.replace("{world}", worldName)));
-            }
-            meta.lore(lore);
+            lore.add(format("<#B7C7E8>"+switch(biome){case "plain"->"Open grassy terrain";case "snow"->"Snow-covered terrain";case "desert"->"Sandy terrain";case "mushroom"->"Mycelium terrain";case "badlands"->"Red sand terrain";case "cherry"->"Cherry grove terrain";case "flat"->"Flat netherite practice arena";default->"Practice arena";}));
+            lore.add(format(loaded?"<#91B2FF>Click to teleport":"<red>World unavailable"));
+            de.minenight.allinone.MenuTooltip.apply(meta, name, lore);
             item.setItemMeta(meta);
             inventory.setItem(slot, item);
             holder.slots.put(slot, biome);
@@ -230,6 +243,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     }
 
     private void startTeleport(Player player, String biome) {
+        if (de.minenight.tiertest.TierTestModule.locked(player)) { player.sendMessage(de.minenight.allinone.MineNightMessages.format("§cYou are in a tier test.")); return; }
         if (!inProgress.add(player.getUniqueId())) {
             reply(player, "already-searching");
             return;
@@ -258,13 +272,13 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             finish(player, "overworld-only");
             return;
         }
-        reply(player, "searching");
         int attempts = Math.max(1, Math.min(100, getConfig().getInt("teleport.max-attempts", 48)));
         search(player, world, biome, attempts);
     }
 
     private void search(Player player, World world, String biome, int remaining) {
         if (!player.isOnline() || !inProgress.contains(player.getUniqueId())) return;
+        if (de.minenight.tiertest.TierTestModule.locked(player)) { inProgress.remove(player.getUniqueId()); return; }
         if (remaining <= 0) {
             getLogger().warning("RTP found no safe location: player=" + player.getName() + ", biome=" + biome + ", world=" + world.getName());
             finish(player, "no-safe-location");
@@ -291,6 +305,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             world.getChunkAtAsync(x >> 4, z >> 4, getConfig().getBoolean("teleport.generate-chunks", true))
                 .whenComplete((chunk, throwable) -> Bukkit.getScheduler().runTask(core(), () -> {
                     if (!player.isOnline() || !inProgress.contains(player.getUniqueId())) return;
+                    if (de.minenight.tiertest.TierTestModule.locked(player)) { inProgress.remove(player.getUniqueId()); return; }
                     if (throwable != null || chunk == null) {
                         if (remaining == 1) {
                             if (throwable != null) {
@@ -333,6 +348,122 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         }
     }
 
+    public record TierPair(Location first, Location second) {}
+
+    public boolean isSearching(UUID player) { return inProgress.contains(player); }
+
+    public java.util.concurrent.CompletableFuture<TierPair> findTierPair(String biome,int distance,int attempts,int maxHeightDifference,java.util.function.Predicate<TierPair> available,java.util.function.BooleanSupplier valid) {
+        var result=new java.util.concurrent.CompletableFuture<TierPair>();
+        ConfigurationSection destination=getConfig().getConfigurationSection("destinations."+biome);
+        if(destination==null||!destination.getBoolean("enabled",true)){
+            result.completeExceptionally(new IllegalStateException("RTP destination disabled"));return result;
+        }
+        World world=Bukkit.getWorld(destination.getString("world",""));
+        if(world==null)world=Bukkit.getWorld(GENERATED_WORLD_NAMES.getOrDefault(biome,""));
+        if(world==null||world.getEnvironment()!=World.Environment.NORMAL){
+            result.completeExceptionally(new IllegalStateException("RTP world not loaded"));return result;
+        }
+        var search=new TierSearch(world,destination,Math.max(1,distance),Math.max(1,attempts),Math.max(0,maxHeightDifference),available,valid,result);
+        search.next();
+        return result;
+    }
+
+    private final class TierSearch {
+        final World world;
+        final int distance, attempts, heightDifference, min, max, centerX, centerZ;
+        final boolean generate;
+        final java.util.function.Predicate<TierPair> available;
+        final java.util.function.BooleanSupplier valid;
+        final java.util.concurrent.CompletableFuture<TierPair> result;
+        int tried, border, chunks, unsafe, occupied;
+        TierSearch(World world,ConfigurationSection destination,int distance,int attempts,int heightDifference,
+                   java.util.function.Predicate<TierPair> available,java.util.function.BooleanSupplier valid,
+                   java.util.concurrent.CompletableFuture<TierPair> result){
+            this.world=world;this.distance=distance;this.attempts=attempts;this.heightDifference=heightDifference;
+            this.available=available;this.valid=valid;this.result=result;
+            min=Math.max(0,destination.getInt("min-radius",getConfig().getInt("teleport.min-radius",500)));
+            max=Math.max(min+1,destination.getInt("max-radius",getConfig().getInt("teleport.max-radius",5000)));
+            centerX=destination.getInt("center-x",world.getSpawnLocation().getBlockX());
+            centerZ=destination.getInt("center-z",world.getSpawnLocation().getBlockZ());
+            generate=getConfig().getBoolean("teleport.generate-chunks",true);
+        }
+        boolean running(){
+            if(result.isDone())return false;
+            if(!core().isEnabled()||!valid.getAsBoolean()){result.cancel(false);return false;}
+            return true;
+        }
+        boolean within(int x,int z){
+            return world.getWorldBorder().isInside(new Location(world,x+.5,world.getSeaLevel(),z+.5));
+        }
+        void next(){
+            if(!running())return;
+            if(tried++>=attempts){
+                result.completeExceptionally(new IllegalStateException("No safe tier-test location after "+attempts+" centers (border="+border+", chunks="+chunks+", terrain="+unsafe+", occupied="+occupied+")"));
+                return;
+            }
+            var random=ThreadLocalRandom.current();
+            double angle=random.nextDouble(Math.PI*2),r=Math.sqrt(random.nextDouble((double)min*min,(double)max*max));
+            int x=centerX+(int)Math.round(r*Math.cos(angle)),z=centerZ+(int)Math.round(r*Math.sin(angle));
+            if(!within(x,z)){border++;retry();return;}
+            int[][] offsets={{distance,0},{-distance,0},{0,distance},{0,-distance}};
+            var candidates=new java.util.ArrayList<int[]>();
+            var loads=new java.util.LinkedHashMap<Long,java.util.concurrent.CompletableFuture<org.bukkit.Chunk>>();
+            try{
+                load(loads,x,z);
+                for(int[] offset:offsets){
+                    int bx=x+offset[0],bz=z+offset[1];
+                    if(!within(bx,bz)){border++;continue;}
+                    candidates.add(new int[]{bx,bz});load(loads,bx,bz);
+                }
+                java.util.concurrent.CompletableFuture.allOf(loads.values().toArray(java.util.concurrent.CompletableFuture[]::new)).whenComplete((ignored,error)->{
+                    if(!core().isEnabled()){result.cancel(false);return;}
+                    Runnable inspect=()->inspect(x,z,candidates,loads);
+                    if(Bukkit.isPrimaryThread())inspect.run();else Bukkit.getScheduler().runTask(core(),inspect);
+                });
+            }catch(RuntimeException error){chunks++;retry();}
+        }
+        void load(java.util.Map<Long,java.util.concurrent.CompletableFuture<org.bukkit.Chunk>> loads,int x,int z){
+            int cx=x>>4,cz=z>>4;
+            loads.computeIfAbsent(key(cx,cz),unused->world.getChunkAtAsync(cx,cz,generate));
+        }
+        long key(int x,int z){return ((long)x<<32)|(z&0xffffffffL);}
+        boolean loaded(java.util.Map<Long,java.util.concurrent.CompletableFuture<org.bukkit.Chunk>> loads,int x,int z){
+            var future=loads.get(key(x>>4,z>>4));
+            return future!=null&&future.isDone()&&!future.isCompletedExceptionally()&&!future.isCancelled()
+                &&future.getNow(null)!=null&&world.isChunkLoaded(x>>4,z>>4);
+        }
+        Location surface(int x,int z){
+            int y=world.getHighestBlockYAt(x,z,HeightMap.MOTION_BLOCKING_NO_LEAVES)+1;
+            Location location=new Location(world,x+.5,y,z+.5);
+            if(isSafe(location)&&!location.getBlock().isLiquid()&&!location.getBlock().getRelative(0,1,0).isLiquid())return location;
+            return null;
+        }
+        void inspect(int x,int z,java.util.List<int[]> candidates,java.util.Map<Long,java.util.concurrent.CompletableFuture<org.bukkit.Chunk>> loads){
+            if(!running())return;
+            try{
+                if(!loaded(loads,x,z)){chunks++;retry();return;}
+                Location first=surface(x,z);
+                if(first==null){unsafe++;retry();return;}
+                java.util.Collections.shuffle(candidates);
+                for(int[] point:candidates){
+                    if(!loaded(loads,point[0],point[1])){chunks++;continue;}
+                    Location second=surface(point[0],point[1]);
+                    if(second==null||Math.abs(first.getY()-second.getY())>heightDifference){unsafe++;continue;}
+                    Location a=first.clone();
+                    a.setDirection(second.toVector().subtract(a.toVector()));
+                    second.setDirection(a.toVector().subtract(second.toVector()));
+                    TierPair pair=new TierPair(a,second);
+                    if(available.test(pair)){result.complete(pair);return;}
+                    occupied++;
+                }
+                retry();
+            }catch(RuntimeException error){chunks++;retry();}
+        }
+        void retry(){
+            if(running())Bukkit.getScheduler().runTask(core(),this::next);
+        }
+    }
+
     private boolean isSafe(Location loc) {
         World world = loc.getWorld();
         if (world == null || loc.getBlockY() <= world.getMinHeight() || loc.getBlockY() + 1 >= world.getMaxHeight()) return false;
@@ -357,7 +488,7 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
     private void reply(CommandSender sender, String key, String... replacements) {
         String message = getConfig().getString("messages." + key, "<#6685E8>" + key);
         for (int i = 0; i + 1 < replacements.length; i += 2) message = message.replace(replacements[i], replacements[i + 1]);
-        sender.sendMessage(format(message));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(format(message)));
     }
 
     private Component format(String message) {
@@ -368,9 +499,11 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
         return switch (biome) {
             case "plain" -> 10;
             case "snow" -> 11;
-            case "desert" -> 13;
-            case "mushroom" -> 15;
-            case "badlands" -> 16;
+            case "desert" -> 12;
+            case "mushroom" -> 14;
+            case "badlands" -> 15;
+            case "cherry" -> 16;
+            case "flat" -> 26;
             default -> 22;
         };
     }
@@ -382,7 +515,9 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "desert" -> "SAND";
             case "mushroom" -> "MYCELIUM";
             case "badlands" -> "RED_SAND";
-            default -> "END_STONE";
+            case "cherry" -> "CHERRY_SAPLING";
+            case "flat" -> "NETHERITE_BLOCK";
+            default -> "GRASS_BLOCK";
         };
     }
 
@@ -393,7 +528,9 @@ public final class MineNightRTP extends de.minenight.allinone.MineNightModule im
             case "desert" -> "Desert";
             case "mushroom" -> "Mushroom";
             case "badlands" -> "Badlands";
-            default -> "The End";
+            case "cherry" -> "Cherry";
+            case "flat" -> "Flat";
+            default -> "Plains";
         };
     }
 

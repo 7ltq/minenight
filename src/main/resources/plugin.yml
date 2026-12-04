@@ -14,8 +14,56 @@ softdepend:
 - Votifier
 - NuVotifier
 commands:
+  maintenance:
+    aliases: [maintenece, maintence]
+    description: Toggle staff-only maintenance mode.
+    usage: /maintenance on [time] | off | until <time> | allow <player> | deny <player> | list | status
+  drop:
+    usage: /drop <deepslate|bedrock>
+  mnevent:
+    usage: /mnevent kit create
+    permission: minenight.events.admin
+  event:
+    usage: /event [leave|create|start|host|kick|obsidian]
+  eventsettings:
+    usage: /eventsettings
+  startevent:
+    usage: /startevent <biome>
+  startforce:
+    usage: /startforce
+  stopevent:
+    usage: /stopevent
+  pauseevent:
+    usage: /pauseevent
+  resumeevent:
+    usage: /resumeevent
+  eventstatus:
+    usage: /eventstatus
+  border:
+    usage: /border <size> <seconds>
+  rekit:
+    usage: /rekit <enable|disable>
+  revive:
+    usage: /revive <player>
+  reviveall:
+    usage: /reviveall
+  tiertest:
+    description: Open the tier test menu or check a kit.
+    usage: /tiertest [check|accept|decline|leave|icons|pause|resume|rerun]
+    permission: minenight.tiertest.use
+  below:
+    description: Save the Below HT3 premade kit.
+    usage: /below ht3 kit create
+    permission: minenight.tiertest.staff
+  above:
+    description: Save the Above HT3 premade kit.
+    usage: /above ht3 kit create
+    permission: minenight.tiertest.staff
+  sus:
+    description: Review recent suspicious AntiCheat flags.
+    usage: /sus [player]
+    permission: minenight.staff.mode
   staffmode:
-    aliases: [sfmode]
     description: Toggle staff alert mode.
     usage: /staffmode
     permission: minenight.staff.mode
@@ -27,9 +75,6 @@ commands:
     description: Start or release a staff review.
     usage: /screenshare <player|list> or /screenshare release <player>
     permission: minenight.screenshare
-  ip:
-    description: Toggle the server address above your hotbar.
-    usage: /ip <on|off>
   mnrestart:
     description: Schedule or cancel a server restart.
     usage: /mnrestart in <amount> <seconds|minutes> | cancel | now
@@ -47,50 +92,38 @@ commands:
     usage: /kit [1-9]
     permission: minenight.kits.use
   k1:
-    aliases: [kit1]
     description: Load kit 1
     permission: minenight.kits.use
   k2:
-    aliases: [kit2]
     description: Load kit 2
     permission: minenight.kits.use
   k3:
-    aliases: [kit3]
     description: Load kit 3
     permission: minenight.kits.use
   k4:
-    aliases: [kit4]
     description: Load kit 4
     permission: minenight.kits.use
   k5:
-    aliases: [kit5]
     description: Load kit 5
     permission: minenight.kits.use
   k6:
-    aliases: [kit6]
     description: Load kit 6
     permission: minenight.kits.use
   k7:
-    aliases: [kit7]
     description: Load kit 7
     permission: minenight.kits.use
   k8:
-    aliases: [kit8]
     description: Load kit 8
     permission: minenight.kits.use
   k9:
-    aliases: [kit9]
     description: Load kit 9
-    permission: minenight.kits.use
-  copy:
-    description: Copy a saved kit from another player.
-    usage: /copy kit <player> <1-9>
     permission: minenight.kits.use
   copykit:
     description: Copy a player kit into your inventory.
     usage: /copykit <player> <1-9>
     permission: minenight.kits.use
   regear:
+    aliases: [rg]
     description: Receive a regear shulker.
     permission: minenight.kits.use
   kitroom:
@@ -101,10 +134,6 @@ commands:
     description: Edit the shared three-page kitroom for all players.
     usage: /staffkitroom
     permission: minenight.kits.staff
-  playeroptimizer:
-    description: Show player view distance optimization status or reload configuration.
-    usage: /playeroptimizer [reload]
-    permission: minenight.playeroptimizer.admin
   back:
     description: Return to your last death location.
     usage: /back
@@ -121,9 +150,6 @@ commands:
     description: Unban a player with a reason.
     usage: /unban <player> <reason>
     permission: minenight.moderation.staff
-  pardon:
-    description: Redirect to MineNight unban.
-    permission: minenight.moderation.staff
   mute:
     description: Mute player text and Simple Voice Chat.
     usage: /mute <player> <reason_key> [duration]
@@ -139,32 +165,23 @@ commands:
   banlist:
     description: List MineNight active bans.
     permission: minenight.moderation.staff
+  nightvision:
+    aliases: [nightvison, nv]
+    description: Toggle personal Night Vision.
+    usage: /nightvision [on|off]
   settings:
     description: Open your personal chat and teleport request preferences.
     usage: /settings
-  minenightperms:
+  mnperms:
     description: MineNightPerms main command
-    aliases:
-    - mnperms
-    usage: /minenightperms
-  minenighttab:
+    usage: /mnperms
+  mntab:
     description: Manage MineNight tab and MOTD
-    usage: /minenighttab reload
-    aliases:
-    - mntab
+    usage: /mntab reload
     permission: minenighttab.admin
   mnperf:
     description: View performance statistics, reload settings, or control mob spawning.
-    usage: /mnperf [reload|mobs on|mobs off|mobs status|drops on|drops off|drops status]
-  nomobs:
-    description: Enable or disable mob-free mode without changing game difficulty.
-    usage: /nomobs <on|off|status>
-  noblockdrops:
-    description: Enable or disable block item drops from mining and explosions.
-    usage: /noblockdrops <on|off|status>
-  'no':
-    description: Control block drops using /no block drop.
-    usage: /no block drop <on|off|status>
+    usage: /mnperf [reload|mobs on|mobs off|mobs status|drops on|drops off|drops status|optimizer [reload]]
   tpa:
     description: Ask to teleport to another player.
     usage: /tpa <player>
@@ -176,10 +193,6 @@ commands:
   tpaccept:
     description: Accept a pending teleport request.
     usage: /tpaccept [player]
-    permission: tpaplugin.tpa
-  tpauto:
-    description: Toggle automatic acceptance of incoming teleport requests.
-    usage: /tpauto
     permission: tpaplugin.tpa
   tpadecline:
     description: Decline a pending teleport request.
@@ -197,13 +210,9 @@ commands:
     description: Show MineNight server voting sites.
     usage: /vote
     permission: minenight.links.use
-  votetotal:
-    description: Show your confirmed Votifier vote total.
-    usage: /votetotal [player]
-    permission: minenight.links.use
   rtp:
     description: Random teleport to Plains by default, or select a biome
-    usage: /rtp [plains|snow|desert|mushroom|badlands]
+    usage: /rtp [plains|snow|desert|mushroom|badlands|cherry]
     permission: minenightrtp.use
   rtpgui:
     description: Open the 3-row RTP world selection GUI
@@ -216,17 +225,23 @@ commands:
   rtpq:
     usage: /rtpq
     permission: minenightrtpq.use
+  mnspawn:
+    description: Manage spawn weather
+    usage: /mnspawn weather <snow|clear|status>
+    permission: minenightspawn.admin
   prac:
     usage: /prac spawn set here
     permission: minenightspawn.admin
   spawn:
     usage: /spawn
     permission: minenightspawn.use
-  void:
-    description: Teleport to the saved Void lobby.
-    usage: /void [set|status|reload]
-    permission: minenightvoid.teleport
 permissions:
+  minenight.events.admin:
+    default: op
+  minenight.tiertest.use:
+    default: true
+  minenight.tiertest.staff:
+    default: op
   minenight.staff.mode:
     default: op
   minenight.screenshare:

@@ -1,6 +1,7 @@
 package de.minenight.utility;
 
 import de.minenight.allinone.MineNightModule;
+import de.minenight.allinone.MineNightMessages;
 import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
@@ -52,6 +53,16 @@ public final class MineNightUtility extends MineNightModule implements Listener 
         getCommand("media").setExecutor(this);
         getCommand("vote").setExecutor(this);
         Bukkit.getPluginManager().registerEvents(this, core());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void formatDeath(PlayerDeathEvent event) {
+        Player victim = event.getEntity();
+        Player killer = victim.getKiller();
+        if (killer == null && event.getDamageSource().getCausingEntity() instanceof Player attacker) killer = attacker;
+        String killerName = killer == null || killer.getUniqueId().equals(victim.getUniqueId()) ? null : killer.getName();
+        event.deathMessage(MineNightMessages.death(victim.getName(), killerName));
+        event.setShowDeathMessages(true);
     }
 
     @EventHandler public void onDeath(PlayerDeathEvent event) {
@@ -114,12 +125,12 @@ public final class MineNightUtility extends MineNightModule implements Listener 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String cmd = command.getName().toLowerCase(java.util.Locale.ROOT);
         if (cmd.equals("media")) {
-            if (!(sender instanceof Player player)) { sender.sendMessage("Player only."); return true; }
+            if (!(sender instanceof Player player)) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Player only.")); return true; }
             player.openInventory(new MediaMenu().getInventory());
             return true;
         }
         if (cmd.equals("vote")) {
-            sender.sendMessage(mm.deserialize("<gradient:#4682B4:#91C8FF><bold>MineNight Votes</bold></gradient> <gray>» <white>Support our server:</white>"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<white>Support our server:</white>")));
             String[][] sites = {
                     {"Minecraft.buzz", "https://minecraft.buzz/vote/minenight"},
                     {"MinecraftServers", "https://minecraftservers.org/vote/696400"},
@@ -129,44 +140,44 @@ public final class MineNightUtility extends MineNightModule implements Listener 
             for (int i = 0; i < sites.length; i++) {
                 String name = sites[i][0];
                 String url = sites[i][1];
-                sender.sendMessage(net.kyori.adventure.text.Component.text("  " + (i + 1) + ". " + name + "  ")
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format(net.kyori.adventure.text.Component.text("  " + (i + 1) + ". " + name + "  ")
                         .color(net.kyori.adventure.text.format.TextColor.color(0xDAEFFF))
                         .append(net.kyori.adventure.text.Component.text("[VOTE]")
                                 .color(net.kyori.adventure.text.format.TextColor.color(0x91C8FF))
                                 .decorate(net.kyori.adventure.text.format.TextDecoration.BOLD)
                                 .clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl(url))
                                 .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(
-                                        net.kyori.adventure.text.Component.text("Open " + name + " in your browser")))));
+                                        net.kyori.adventure.text.Component.text("Open " + name + " in your browser"))))));
             }
-            sender.sendMessage(mm.deserialize("<gray>Use <#91C8FF>/votetotal</#91C8FF> to view confirmed votes. Thanks for supporting MineNight!</gray>"));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<gray>Use <#91C8FF>/votetotal</#91C8FF> to view confirmed votes. Thanks for supporting MineNight!</gray>")));
             return true;
         }
         if (cmd.equals("discord") || cmd.equals("website")) {
             String url = getConfig().getString("links." + cmd,
                     cmd.equals("discord") ? "https://discord.com/invite/mXjqNYF4b6" : "https://minenight.de");
             if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
-                sender.sendMessage(mm.deserialize("<#6685E8>This link is not configured correctly."));
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#6685E8>This link is not configured correctly.")));
                 return true;
             }
-            sender.sendMessage(mm.deserialize("<gradient:#4B63C4:#91B2FF><bold>MineNight</bold></gradient> <#8298C4>» <#B7C7E8>" +
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#B7C7E8>" +
                     (cmd.equals("discord") ? "Discord: " : "Website: "))
                     .append(net.kyori.adventure.text.Component.text(url)
                             .color(net.kyori.adventure.text.format.NamedTextColor.AQUA)
-                            .clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl(url))));
+                            .clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl(url)))));
             return true;
         }
         if (cmd.equals("back")) {
-            if (!(sender instanceof Player player)) { sender.sendMessage("Player only."); return true; }
-            if (!sender.hasPermission("minenight.back")) { sender.sendMessage("You do not have permission."); return true; }
-            if (player.getScoreboardTags().contains("minenight_rtpq_duel")) { player.sendMessage(mm.deserialize("<#6685E8>You cannot use /back during a duel.")); return true; }
+            if (!(sender instanceof Player player)) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Player only.")); return true; }
+            if (!sender.hasPermission("minenight.back")) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("You do not have permission.")); return true; }
+            if (de.minenight.tiertest.TierTestModule.locked(player) || player.getScoreboardTags().contains("minenight_rtpq_duel")) { player.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#6685E8>You cannot use /back during a duel."))); return true; }
             UUID playerId = player.getUniqueId();
             Location location = resolveSavedLocation(playerId);
             if (location == null || location.getWorld() == null) {
-                player.sendMessage(mm.deserialize("<#6685E8>No return location saved."));
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#6685E8>No return location saved.")));
                 return true;
             }
             if (!backInProgress.add(playerId)) {
-                player.sendMessage(mm.deserialize("<#91B2FF>Your /back teleport is already in progress."));
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#91B2FF>Your /back teleport is already in progress.")));
                 return true;
             }
             player.teleportAsync(location.clone(), PlayerTeleportEvent.TeleportCause.COMMAND).whenComplete((success, error) -> {
@@ -174,16 +185,16 @@ public final class MineNightUtility extends MineNightModule implements Listener 
                 Bukkit.getScheduler().runTask(core(), () -> {
                     if (!player.isOnline()) return;
                     if (error == null && Boolean.TRUE.equals(success)) {
-                        player.sendMessage(mm.deserialize("<gradient:#4B63C4:#91B2FF>Returned to your previous location.</gradient>"));
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#B7C7E8>Returned to your previous location.")));
                     } else {
-                        player.sendMessage(mm.deserialize("<#6685E8>Could not teleport to your saved return location."));
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(mm.deserialize("<#6685E8>Could not teleport to your saved return location.")));
                     }
                 });
             });
             return true;
         }
-        if (!sender.hasPermission("minenight.announcement")) { sender.sendMessage("You do not have permission."); return true; }
-        if (args.length == 0) { sender.sendMessage("Usage: /announcement <message>"); return true; }
+        if (!sender.hasPermission("minenight.announcement")) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("You do not have permission.")); return true; }
+        if (args.length == 0) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /announcement <message>")); return true; }
         String message = String.join(" ", args).replace("\\", "\\\\").replace("<", "\\<").replace(">", "\\>");
         String main = getConfig().getString("announcement.title", "<gradient:#4B63C4:#91B2FF><bold>Announcement</bold></gradient>");
         String subtitle = getConfig().getString("announcement.subtitle-format", "<white>{message}").replace("{message}", message);
@@ -192,7 +203,7 @@ public final class MineNightUtility extends MineNightModule implements Listener 
             player.showTitle(title);
             if (getConfig().getBoolean("announcement.sound", true)) player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f);
         }
-        sender.sendMessage("Announcement sent to " + Bukkit.getOnlinePlayers().size() + " player(s).");
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Announcement sent to " + Bukkit.getOnlinePlayers().size() + " player(s)."));
         return true;
     }
 
@@ -224,8 +235,7 @@ public final class MineNightUtility extends MineNightModule implements Listener 
     private org.bukkit.inventory.ItemStack mediaItem(org.bukkit.Material material, String name, java.util.List<String> lore) {
         var item = new org.bukkit.inventory.ItemStack(material);
         var meta = item.getItemMeta();
-        meta.displayName(mm.deserialize(name).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
-        meta.lore(lore.stream().map(line -> mm.deserialize(line).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)).toList());
+        de.minenight.allinone.MenuTooltip.apply(meta, mm.deserialize(name), lore.stream().map(mm::deserialize).toList());
         item.setItemMeta(meta);
         return item;
     }

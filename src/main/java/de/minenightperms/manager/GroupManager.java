@@ -63,8 +63,8 @@ public class GroupManager {
             }
         }
 
-        // Provision and migrate the built-in Media role. The role name remains "Media"
-        // in menus, while the in-world nametag uses only the camera + cyan plus symbols.
+        
+        
         Group media = groups.get("media");
         boolean mediaChanged = false;
         if (media == null) {
@@ -80,10 +80,10 @@ public class GroupManager {
             mediaChanged = true;
         } else {
             String oldPrefix = media.getPrefix();
-            // Use the exact video-camera emoji requested for the Media nametag.
-            // Camera and plus are one compact MiniMessage prefix, with explicit
-            // pink/cyan colors and no inserted gap between the two symbols.
-            // NameTagManager adds a single normal space before the player name.
+            
+            
+            
+            
             if (!MEDIA_PREFIX.equals(oldPrefix)) {
                 media.setPrefix(MEDIA_PREFIX);
                 mediaChanged = true;

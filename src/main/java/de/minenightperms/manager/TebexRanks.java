@@ -75,11 +75,11 @@ public final class TebexRanks {
 
     public boolean command(CommandSender sender, String[] args) {
         if (!(sender instanceof ConsoleCommandSender)) {
-            sender.sendMessage("This command is console-only.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("This command is console-only."));
             return true;
         }
         if (args.length != 5) {
-            sender.sendMessage("Usage: mnperms tebex <purchase|renew|expire|refund|chargeback> <uuid> <product> <transaction>");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: mnperms tebex <purchase|renew|expire|refund|chargeback> <uuid> <product> <transaction>"));
             return true;
         }
         try {
@@ -96,7 +96,7 @@ public final class TebexRanks {
             long now = System.currentTimeMillis();
             switch (action) {
                 case "purchase", "renew" -> {
-                    if (previous != null) { sender.sendMessage("Tebex transaction already recorded."); return true; }
+                    if (previous != null) { sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tebex transaction already recorded.")); return true; }
                     if (action.equals("renew") && product.lifetime) throw new IllegalArgumentException("Lifetime products cannot renew");
                     if (!plugin.getGroupManager().groupExists(product.rank)) throw new IllegalArgumentException("Missing configured rank: " + product.rank);
                     long start = now;
@@ -108,10 +108,10 @@ public final class TebexRanks {
                 }
                 case "expire" -> {
                     if (previous == null || product.lifetime || previous.expires > now) {
-                        sender.sendMessage("No elapsed paid period to expire; paid access is preserved.");
+                        sender.sendMessage(de.minenight.allinone.MineNightMessages.format("No elapsed paid period to expire; paid access is preserved."));
                         return true;
                     }
-                    sender.sendMessage("Paid period has expired.");
+                    sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Paid period has expired."));
                     return true;
                 }
                 case "refund", "chargeback" -> {
@@ -123,12 +123,12 @@ public final class TebexRanks {
             updated.put(uuid, Map.copyOf(entries));
             persist(updated);
             grants = Map.copyOf(updated);
-            sender.sendMessage("Tebex " + action + " recorded for " + uuid + ".");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tebex " + action + " recorded for " + uuid + "."));
         } catch (IllegalArgumentException ex) {
-            sender.sendMessage("Tebex command rejected: " + ex.getMessage());
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tebex command rejected: " + ex.getMessage()));
         } catch (Exception ex) {
             plugin.getLogger().severe("Tebex ledger write failed: " + ex.getMessage());
-            sender.sendMessage("Tebex command failed; review logs and resend after repair.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Tebex command failed; review logs and resend after repair."));
         }
         return true;
     }

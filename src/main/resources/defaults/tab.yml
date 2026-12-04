@@ -1,6 +1,7 @@
 settings:
   update-ticks: 40
   tab-enabled: true
+  fixed-tab-size: true
   tab-player-names: true
   minenightperms-prefixes: true
   luckperms-prefixes: true

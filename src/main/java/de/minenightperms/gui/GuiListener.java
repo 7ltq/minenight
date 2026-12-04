@@ -74,7 +74,7 @@ public class GuiListener implements Listener {
                     player.openInventory(GuiManager.buildGroupList(plugin));
                 } else if (slot == 16) {
                     session.setState(GuiSession.State.SET_ROLE_PLAYER_LIST);
-                    player.openInventory(GuiManager.buildPlayerList(plugin));
+                    player.openInventory(GuiManager.buildPlayerList(plugin, player));
                 }
             }
 
@@ -90,7 +90,7 @@ public class GuiListener implements Listener {
                     session.setState(GuiSession.State.GROUP_LIST);
                     plugin.getServer().getScheduler().runTaskLater(plugin.core(), () -> {
                         player.closeInventory();
-                        player.sendMessage(MM.deserialize("<#91B2FF>Create a group using <white>/mnperms create <name>"));
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>Create a group using <white>/mnperms create <name>")));
                     }, 1L);
                     return;
                 }
@@ -128,8 +128,8 @@ public class GuiListener implements Listener {
                     case 16 -> {
                         if (item.getType() == Material.TNT) {
                             plugin.getGroupManager().deleteGroup(g.getName());
-                            player.sendMessage(MM.deserialize(
-                                "<#6685E8>✗ Group <white>" + g.getName() + "<#6685E8> deleted!"));
+                            player.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize(
+                                "<#6685E8>✗ Group <white>" + g.getName() + "<#6685E8> deleted!")));
                             session.setState(GuiSession.State.GROUP_LIST);
                             player.openInventory(GuiManager.buildGroupList(plugin));
                         }
@@ -159,14 +159,14 @@ public class GuiListener implements Listener {
 
                             g.setPrefix("");
                             plugin.getGroupManager().saveGroups();
-                            player.sendMessage(MM.deserialize(
-                                "<#91B2FF>✔ Prefix cleared for <white>" + g.getName()));
+                            player.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize(
+                                "<#91B2FF>✔ Prefix cleared for <white>" + g.getName())));
                             player.openInventory(GuiManager.buildGroupEditor(plugin, g));
                         } else {
                             session.setState(GuiSession.State.GROUP_EDITOR);
                             plugin.getServer().getScheduler().runTaskLater(plugin.core(), () -> {
                                 player.closeInventory();
-                                player.sendMessage(MM.deserialize("<#91B2FF>Set a prefix using <white>/mnperms group " + g.getName() + " setprefix <text>"));
+                                player.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>Set a prefix using <white>/mnperms group " + g.getName() + " setprefix <text>")));
                             }, 1L);
                         }
                     }
@@ -185,8 +185,8 @@ public class GuiListener implements Listener {
                     }
                     case 34 -> {
                         plugin.getGroupManager().saveGroups();
-                        player.sendMessage(MM.deserialize(
-                            "<#91B2FF>✔ Group <white>" + g.getName() + "<#91B2FF> saved!"));
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize(
+                            "<#91B2FF>✔ Group <white>" + g.getName() + "<#91B2FF> saved!")));
                         session.setState(GuiSession.State.GROUP_LIST);
                         player.openInventory(GuiManager.buildGroupList(plugin));
                     }
@@ -209,7 +209,7 @@ public class GuiListener implements Listener {
                     session.setState(GuiSession.State.GROUP_EDITOR);
                     plugin.getServer().getScheduler().runTaskLater(plugin.core(), () -> {
                         player.closeInventory();
-                        player.sendMessage(MM.deserialize("<#91B2FF>Set a custom symbol using <white>/mnperms group " + g.getName() + " setemoji <text>"));
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize("<#91B2FF>Set a custom symbol using <white>/mnperms group " + g.getName() + " setemoji <text>")));
                     }, 1L);
                 } else if (slot == 49 || item.getType() == Material.BARRIER) {
 
@@ -358,7 +358,7 @@ public class GuiListener implements Listener {
             case SET_ROLE_GROUP_PICK -> {
                 if (item.getType() == Material.ARROW) {
                     session.setState(GuiSession.State.SET_ROLE_PLAYER_LIST);
-                    player.openInventory(GuiManager.buildPlayerList(plugin));
+                    player.openInventory(GuiManager.buildPlayerList(plugin, player));
                     return;
                 }
                 List<Group> groupList = new ArrayList<>(plugin.getGroupManager().getGroups());
@@ -370,11 +370,11 @@ public class GuiListener implements Listener {
                     if (target != null) {
                         plugin.getPlayerDataManager()
                               .setPlayerGroup(target.getUniqueId(), groupName.toLowerCase());
-                        player.sendMessage(MM.deserialize(
-                            "<#91B2FF>✔ <white>" + targetName + "<#91B2FF> → <white>" + groupName));
+                        player.sendMessage(de.minenight.allinone.MineNightMessages.format(MM.deserialize(
+                            "<#91B2FF>✔ <white>" + targetName + "<#91B2FF> → <white>" + groupName)));
                     }
                     session.setState(GuiSession.State.SET_ROLE_PLAYER_LIST);
-                    player.openInventory(GuiManager.buildPlayerList(plugin));
+                    player.openInventory(GuiManager.buildPlayerList(plugin, player));
                 }
             }
 

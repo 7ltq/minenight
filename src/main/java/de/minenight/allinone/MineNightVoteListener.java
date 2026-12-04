@@ -20,11 +20,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
-final class MineNightVoteListener implements Listener, CommandExecutor {
+final class MineNightVoteListener implements Listener {
     private final MineNightAllInOne plugin;
     private final File file;
     private final YamlConfiguration data;
-    private boolean active;
 
     MineNightVoteListener(MineNightAllInOne plugin) {
         this.plugin = plugin;
@@ -55,8 +54,7 @@ final class MineNightVoteListener implements Listener, CommandExecutor {
                     plugin.getLogger().warning("Vote processing failed: " + error.getClass().getSimpleName());
                 }
             }, plugin, true);
-            active = true;
-            plugin.getLogger().info("MineNight vote announcements and /votetotal enabled.");
+            plugin.getLogger().info("MineNight vote announcements and vote storage enabled.");
         } catch (ReflectiveOperationException | LinkageError | IllegalArgumentException error) {
             plugin.getLogger().warning("Votifier listener unavailable: " + error.getClass().getSimpleName());
         }
@@ -76,39 +74,8 @@ final class MineNightVoteListener implements Listener, CommandExecutor {
         } catch (IOException error) {
             plugin.getLogger().warning("Could not save vote counts: " + error.getClass().getSimpleName());
         }
-        Bukkit.broadcast(Component.text("MineNight", NamedTextColor.AQUA)
-                .append(Component.text(" » ", NamedTextColor.GRAY))
-                .append(Component.text(username, NamedTextColor.AQUA))
-                .append(Component.text(" voted for MineNight!", NamedTextColor.WHITE)));
+        Bukkit.broadcast(de.minenight.allinone.MineNightMessages.format(Component.text(username, NamedTextColor.AQUA)
+                .append(Component.text(" voted for MineNight!", NamedTextColor.WHITE))));
     }
 
-    @Override
-    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        if (!sender.hasPermission("minenight.links.use")) {
-            sender.sendMessage(Component.text("You do not have permission.", NamedTextColor.RED));
-            return true;
-        }
-        String username;
-        if (args.length > 0) username = args[0];
-        else if (sender instanceof Player player) username = player.getName();
-        else {
-            sender.sendMessage("Usage: /votetotal <player>");
-            return true;
-        }
-        if (!username.matches("[A-Za-z0-9_]{3,16}")) {
-            sender.sendMessage("Invalid player name.");
-            return true;
-        }
-        String key = "players." + username.toLowerCase(Locale.ROOT);
-        int total = data.getInt(key + ".total", 0);
-        int today = LocalDate.now(ZoneOffset.UTC).toString().equals(data.getString(key + ".date"))
-                ? data.getInt(key + ".today", 0) : 0;
-        String displayName = data.getString(key + ".name", username);
-        sender.sendMessage(Component.text("MineNight", NamedTextColor.AQUA)
-                .append(Component.text(" » ", NamedTextColor.GRAY))
-                .append(Component.text(displayName, NamedTextColor.AQUA))
-                .append(Component.text(" has " + total + " confirmed votes (" + today + " today).", NamedTextColor.WHITE)));
-        if (!active) sender.sendMessage(Component.text("Vote listener is inactive. Counts may be outdated.", NamedTextColor.GRAY));
-        return true;
-    }
 }

@@ -60,7 +60,6 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 
 public final class SchematicModule extends MineNightModule implements Listener {
-    private static final String PREFIX = "§8[§9MineNight§8] §7";
     private final Map<UUID, Clipboard> loaded = new HashMap<>();
     private final Map<UUID, String> loadedNames = new HashMap<>();
     private final Map<UUID, RecentPaste> lastPastes = new HashMap<>();
@@ -183,80 +182,80 @@ public final class SchematicModule extends MineNightModule implements Listener {
         long now = System.currentTimeMillis();
         long last = warnings.getOrDefault(player.getUniqueId(), 0L);
         if (now - last > 1500) {
-            player.sendMessage(PREFIX + "This spawn schematic is protected.");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("This spawn schematic is protected."));
             warnings.put(player.getUniqueId(), now);
         }
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(PREFIX + "Run schematic commands in game.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("Run schematic commands in game."));
             return true;
         }
         if (!sender.hasPermission("minenight.schematic.admin")) {
-            sender.sendMessage(PREFIX + "No permission.");
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format("No permission."));
             return true;
         }
         if (args.length == 0) {
-            player.sendMessage(PREFIX + "/mnschematic load <name> | paste | <name> protect | staff mode | list");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("/mnschematic load <name> | paste | <name> protect | staff mode | list"));
             return true;
         }
         String operation = args[0].toLowerCase(java.util.Locale.ROOT);
         if (operation.equals("staff") && args.length >= 2 && args[1].equalsIgnoreCase("mode")) {
             if (!staffMode.add(player.getUniqueId())) {
                 staffMode.remove(player.getUniqueId());
-                player.sendMessage(PREFIX + "Schematic Staff Mode: §cOFF§7. Spawn protection applies to you.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Schematic Staff Mode: §cOFF§7. Spawn protection applies to you."));
             } else {
-                player.sendMessage(PREFIX + "Schematic Staff Mode: §aON§7. Remember to turn it off.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Schematic Staff Mode: §aON§7. Remember to turn it off."));
             }
             return true;
         }
         if (operation.equals("list")) {
             String[] filenames = directory.list((dir, name) -> name.endsWith(".schem") || name.endsWith(".schematic"));
-            player.sendMessage(PREFIX + "Schematics: " + (filenames == null || filenames.length == 0 ? "none" : String.join(", ", filenames)));
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Schematics: " + (filenames == null || filenames.length == 0 ? "none" : String.join(", ", filenames))));
             return true;
         }
         if (operation.equals("load")) {
             if (args.length != 2 || !validName(args[1])) {
-                player.sendMessage(PREFIX + "Usage: /mnschematic load <name>");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /mnschematic load <name>"));
                 return true;
             }
             if (!worldEditInstalled) {
-                player.sendMessage(PREFIX + "Install a compatible WorldEdit or FAWE build to load schematics.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Install a compatible WorldEdit or FAWE build to load schematics."));
                 return true;
             }
             File file = findFile(args[1]);
             if (file == null) {
-                player.sendMessage(PREFIX + "Schematic not found. Put .schem files in plugins/MineNightAllInOne/schematics/");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Schematic not found. Put .schem files in plugins/MineNightAllInOne/schematics/"));
                 return true;
             }
             try {
                 ClipboardFormat format = ClipboardFormats.findByFile(file);
                 if (format == null) {
-                    player.sendMessage(PREFIX + "Unsupported schematic format.");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format("Unsupported schematic format."));
                     return true;
                 }
                 try (ClipboardReader reader = format.getReader(new FileInputStream(file))) {
                     Clipboard clipboard = reader.read();
                     loaded.put(player.getUniqueId(), clipboard);
                     loadedNames.put(player.getUniqueId(), stripExtension(file.getName()));
-                    player.sendMessage(PREFIX + "Loaded " + file.getName() + " (" + clipboard.getDimensions() + "). Use /mnschematic paste.");
+                    player.sendMessage(de.minenight.allinone.MineNightMessages.format("Loaded " + file.getName() + " (" + clipboard.getDimensions() + "). Use /mnschematic paste."));
                 }
             } catch (Exception e) {
                 getLogger().warning("Failed to load " + file.getName() + ": " + e.getMessage());
-                player.sendMessage(PREFIX + "Could not read schematic: " + e.getMessage());
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Could not read schematic: " + e.getMessage()));
             }
             return true;
         }
         if (operation.equals("paste")) {
             if (!worldEditInstalled) {
-                player.sendMessage(PREFIX + "Install WorldEdit or FAWE to paste schematics.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Install WorldEdit or FAWE to paste schematics."));
                 return true;
             }
             Clipboard clipboard = loaded.get(player.getUniqueId());
             String name = loadedNames.get(player.getUniqueId());
             if (clipboard == null || name == null) {
-                player.sendMessage(PREFIX + "First use /mnschematic load <name>.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("First use /mnschematic load <name>."));
                 return true;
             }
             Location location = player.getLocation();
@@ -267,18 +266,18 @@ public final class SchematicModule extends MineNightModule implements Listener {
             long volume = (long)(maximum.x()-minimum.x()+1)*(maximum.y()-minimum.y()+1)*(maximum.z()-minimum.z()+1);
             long maxVolume = getConfig().getLong("paste.max-volume", 1500000L);
             if (volume > maxVolume) {
-                player.sendMessage(PREFIX + "Schematic exceeds the configured maximum volume (" + maxVolume + " blocks).");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Schematic exceeds the configured maximum volume (" + maxVolume + " blocks)."));
                 return true;
             }
             try (EditSession session = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(location.getWorld()))) {
                 Operations.complete(new ClipboardHolder(clipboard).createPaste(session).to(target).ignoreAirBlocks(false).build());
                 Region region = new Region(name, location.getWorld().getUID(), minimum.x(), minimum.y(), minimum.z(), maximum.x(), maximum.y(), maximum.z());
                 lastPastes.put(player.getUniqueId(), new RecentPaste(name, region));
-                player.sendMessage(PREFIX + "Pasted " + name + ". Protection bounds: (" + minimum + ") to (" + maximum + ").");
-                player.sendMessage(PREFIX + "Activate with /mnschematic " + name + " protect.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Pasted " + name + ". Protection bounds: (" + minimum + ") to (" + maximum + ")."));
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Activate with /mnschematic " + name + " protect."));
             } catch (Exception error) {
                 getLogger().warning("Schematic paste failed: " + error.getMessage());
-                player.sendMessage(PREFIX + "Paste failed: " + error.getMessage());
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Paste failed: " + error.getMessage()));
             }
             return true;
         }
@@ -288,16 +287,16 @@ public final class SchematicModule extends MineNightModule implements Listener {
         if (protectedName != null) {
             RecentPaste paste = lastPastes.get(player.getUniqueId());
             if (paste == null || !paste.name().equalsIgnoreCase(protectedName)) {
-                player.sendMessage(PREFIX + "Paste that schematic first, then use /mnschematic " + protectedName + " protect.");
+                player.sendMessage(de.minenight.allinone.MineNightMessages.format("Paste that schematic first, then use /mnschematic " + protectedName + " protect."));
                 return true;
             }
             protectedAreas.add(paste.region());
             saveRegion(paste.region());
             lastPastes.remove(player.getUniqueId());
-            player.sendMessage(PREFIX + "Protected " + protectedName + " using its exact schematic bounds. All players, including OPs, are restricted unless Staff Mode is enabled.");
+            player.sendMessage(de.minenight.allinone.MineNightMessages.format("Protected " + protectedName + " using its exact schematic bounds. All players, including OPs, are restricted unless Staff Mode is enabled."));
             return true;
         }
-        player.sendMessage(PREFIX + "/mnschematic load <name> | paste | <name> protect | staff mode | list");
+        player.sendMessage(de.minenight.allinone.MineNightMessages.format("/mnschematic load <name> | paste | <name> protect | staff mode | list"));
         return true;
     }
 
@@ -337,13 +336,13 @@ public final class SchematicModule extends MineNightModule implements Listener {
         return values.stream().filter(v -> v.toLowerCase().startsWith(prefix.toLowerCase())).toList();
     }
 
-    // Spawn protection includes combat and commands from external plugins, including Bot.
-    // Staff Mode is deliberately not an exception to the no-combat/no-bot rules.
+    
+    
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onSpawnDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         if (!protectedAt(player.getLocation())) return;
-        // Do not prevent harmless environmental mechanics such as hunger or fall damage.
+        
         if (event instanceof EntityDamageByEntityEvent) event.setCancelled(true);
     }
 
@@ -353,7 +352,7 @@ public final class SchematicModule extends MineNightModule implements Listener {
         if (attacker instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
             attacker = shooter;
         }
-        // Players cannot attack out of the protected zone either.
+        
         if (attacker instanceof Player player && protectedAt(player.getLocation())) {
             event.setCancelled(true);
         }
@@ -364,10 +363,10 @@ public final class SchematicModule extends MineNightModule implements Listener {
         if (!protectedAt(event.getPlayer().getLocation())) return;
         String message = event.getMessage().trim().toLowerCase(java.util.Locale.ROOT);
         String label = message.split("\\s+", 2)[0];
-        // Block both the normal command and namespaced variants of /bot.
+        
         if (label.equals("/bot") || label.endsWith(":bot")) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(PREFIX + "Practice bots are disabled in the protected spawn.");
+            event.getPlayer().sendMessage(de.minenight.allinone.MineNightMessages.format("Practice bots are disabled in the protected spawn."));
         }
     }
 
@@ -405,14 +404,14 @@ public final class SchematicModule extends MineNightModule implements Listener {
             warn(player);
         }
     }
-    // Players may move freely inside the protected spawn. When they cross its
-    // horizontal schematic boundary, return them to the configured practice spawn.
-    // TPA arrivals are allowed; the boundary applies only when they later walk out.
+    
+    
+    
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onSpawnBorderMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
-        // Teleports (including /spawn, join-spawn and TPA) are intentional moves,
-        // not attempts to walk through the spawn border. Never cancel them here.
+        
+        
         if (event instanceof PlayerTeleportEvent) return;
         if (override(player) || returningToSpawn.contains(player.getUniqueId())) return;
         Location from = event.getFrom();
@@ -448,8 +447,8 @@ public final class SchematicModule extends MineNightModule implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
-        // Let /tp, /rtp, /rtpq, /spawn, /void and plugin teleports through.
-        // Ender pearls stay disabled inside protected schematic areas.
+        
+        
         if (override(event.getPlayer()) || event.getTo() == null ||
                 event.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL) return;
         if (protectedAt(event.getFrom())) {

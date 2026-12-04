@@ -6,11 +6,14 @@ spawn:
   yaw: 0.0
   pitch: 0.0
 settings:
+  weather: clear
   teleport-on-join: true
   override-respawn-location: true
   spawn-command-allowed-during-combat: false
 messages:
-  prefix: '<gradient:#4B63C4:#91B2FF>MineNight</gradient> <#8298C4>» '
+  weather-usage: '<#B7C7E8>Usage: /mnspawn weather <snow|clear|status>'
+  weather-snow: '<#91B2FF>Spawn snowfall enabled.'
+  weather-clear: '<#91B2FF>Spawn snowfall disabled.'
   set: '<#91B2FF>Practice spawn has been set.'
   arrived: '<#B7C7E8>Teleported to spawn.'
   no-spawn: '<#6685E8>Spawn world is not loaded.'

@@ -42,13 +42,15 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        removeObsoleteTabMode();
         loadIpPreferences();
-        var ip = getCommand("ip");
-        if (ip != null) {
-            ip.setExecutor(this);
-            ip.setTabCompleter(this);
-        }
         Bukkit.getPluginManager().registerEvents(this, core());
+        try{
+            Bukkit.getPluginManager().registerEvents(new RealPlayerSuggestions(getLogger()),core());
+            for(Player player:Bukkit.getOnlinePlayers())player.updateCommands();
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError error){
+            getLogger().warning("MineNight real-player suggestions unavailable: "+error);
+        }
         startUpdates();
         startActionbar();
         getLogger().info("MineNightTab enabled.");
@@ -75,12 +77,8 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         task = Bukkit.getScheduler().runTaskTimer(core(), () -> {
             refreshMotd();
             boolean enabled = getConfig().getBoolean("settings.tab-enabled", true);
-            if (!enabled) { padding.close(); return; }
-            updateOrder();
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                updatePlayer(player);
-                padding.update(player, getConfig().getBoolean("settings.fixed-tab-size", true));
-            }
+            if(!enabled){padding.close();return;}
+            refreshPlayers();
         }, 1L, interval);
     }
 
@@ -94,6 +92,13 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
                 if (!hiddenIp.contains(player.getUniqueId())) player.sendActionBar(message);
             }
         }, 20L, interval);
+    }
+
+    private void removeObsoleteTabMode(){
+        if(getConfig().contains("settings.headless-tab",true)){
+            getConfig().set("settings.headless-tab",null);
+            saveConfig();
+        }
     }
 
     private void loadIpPreferences() {
@@ -122,7 +127,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         return false;
     }
 
-    private void updateOrder() {
+    private List<Player> updateOrder() {
         var players = new java.util.ArrayList<Player>(Bukkit.getOnlinePlayers());
         players.sort(java.util.Comparator.comparing(this::hasRank).reversed()
                 .thenComparing(java.util.Comparator.comparingInt(this::priority).reversed())
@@ -132,17 +137,31 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
             int order = players.size() - i;
             if (player.getPlayerListOrder() != order) player.setPlayerListOrder(order);
         }
+        return players;
+    }
+    private void refreshPlayers(){
+        List<Player> ordered=updateOrder();
+        boolean fixed=getConfig().getBoolean("settings.fixed-tab-size",true);
+        for(Player player:ordered)updateName(player);
+        for(Player player:ordered){
+            updatePlayer(player);
+            padding.update(player,fixed);
+        }
     }
 
     private void updatePlayer(Player player) {
         List<String> header = getConfig().getStringList("tab.header");
         List<String> footer = getConfig().getStringList("tab.footer");
         UUID id = player.getUniqueId();
-        TabState next = new TabState(formatLines(header, player), formatLines(footer, player));
+        Component heading=formatLines(header,player);
+        TabState next = new TabState(heading, formatLines(footer, player));
         if (!next.equals(sentTab.get(id))) {
             player.sendPlayerListHeaderAndFooter(next.header(), next.footer());
             sentTab.put(id, next);
         }
+    }
+    private void updateName(Player player){
+        UUID id=player.getUniqueId();
         if (getConfig().getBoolean("settings.tab-player-names", true)) {
             Component name;
             if (isMediaPlayer(player)) {
@@ -175,8 +194,8 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         if (perms instanceof de.minenightperms.MineNightPerms mineNightPerms) {
             formattedName = parse(mineNightPerms.getPlayerNameFormat(player.getUniqueId(), escape(player.getName())));
         }
-        // Match the in-world Media nametag exactly: 📹 + player name, no spaces.
-        // The plus is a normal text glyph rather than a stretched/custom icon.
+        
+        
         return Component.text("📹").color(pink)
             .append(Component.text("+").color(cyan))
             .append(formattedName);
@@ -261,6 +280,12 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPing(ServerListPingEvent event) {
+        if (core().module("maintenance") instanceof de.minenight.allinone.MaintenanceModule maintenance
+                && maintenance.isMaintenanceActive()) {
+            event.motd(maintenance.maintenanceMotd());
+            if (motdEnabled && maxPlayersOverride >= 0) event.setMaxPlayers(maxPlayersOverride);
+            return;
+        }
         if (!motdEnabled) return;
         event.motd(motd);
         if (maxPlayersOverride >= 0) event.setMaxPlayers(maxPlayersOverride);
@@ -270,9 +295,7 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
     public void onJoin(PlayerJoinEvent event) {
         Bukkit.getScheduler().runTaskLater(core(), () -> {
             if (event.getPlayer().isOnline() && getConfig().getBoolean("settings.tab-enabled", true)) {
-                updateOrder();
-                updatePlayer(event.getPlayer());
-                padding.update(event.getPlayer(), getConfig().getBoolean("settings.fixed-tab-size", true));
+                refreshPlayers();
             }
         }, 5L);
     }
@@ -285,54 +308,35 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
         sentNames.remove(id);
     }
 
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (command.getName().equalsIgnoreCase("ip") && args.length == 1) {
-            return List.of("on", "off").stream().filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
-        }
-        return List.of();
+    public boolean isIpVisible(UUID id) {
+        return !hiddenIp.contains(id);
+    }
+
+    public void setIpVisible(Player player, boolean enabled) {
+        if (enabled) hiddenIp.remove(player.getUniqueId());
+        else hiddenIp.add(player.getUniqueId());
+        getConfig().set("actionbar.hidden-players", hiddenIp.stream().map(UUID::toString).sorted().toList());
+        saveConfig();
+        player.sendActionBar(enabled && getConfig().getBoolean("actionbar.enabled", true)
+                ? parse(getConfig().getString("actionbar.text", "minenight.de")) : Component.empty());
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (command.getName().equalsIgnoreCase("ip")) {
-            if (!(sender instanceof Player player)) {
-                sender.sendMessage("Player only.");
-                return true;
-            }
-            UUID id = player.getUniqueId();
-            if (args.length == 0) {
-                player.sendMessage("IP display: " + (hiddenIp.contains(id) ? "OFF" : "ON"));
-                player.sendMessage(Component.text("Website: ").append(Component.text("https://minenight.de", TextColor.color(0x91B2FF)).clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl("https://minenight.de"))));
-                return true;
-            }
-            if (args.length != 1 || !(args[0].equalsIgnoreCase("on") || args[0].equalsIgnoreCase("off"))) {
-                player.sendMessage("Usage: /ip <on|off>");
-                return true;
-            }
-            boolean enabled = args[0].equalsIgnoreCase("on");
-            if (enabled) hiddenIp.remove(id);
-            else hiddenIp.add(id);
-            getConfig().set("actionbar.hidden-players", hiddenIp.stream().map(UUID::toString).sorted().toList());
-            saveConfig();
-            player.sendActionBar(enabled && getConfig().getBoolean("actionbar.enabled", true)
-                    ? parse(getConfig().getString("actionbar.text", "minenight.de")) : Component.empty());
-            player.sendMessage("IP display: " + (enabled ? "ON" : "OFF"));
-            return true;
-        }
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
             if (!sender.hasPermission("minenighttab.admin")) {
-                sender.sendMessage(Component.text("You do not have permission."));
+                sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("You do not have permission.")));
                 return true;
             }
             reloadConfig();
+            removeObsoleteTabMode();
             loadIpPreferences();
             startUpdates();
             startActionbar();
-            sender.sendMessage(Component.text("MineNightTab configuration reloaded."));
+            sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("MineNightTab configuration reloaded.")));
             return true;
         }
-        sender.sendMessage(Component.text("Usage: /minenighttab reload"));
+        sender.sendMessage(de.minenight.allinone.MineNightMessages.format(Component.text("Usage: /mntab reload")));
         return true;
     }
 }

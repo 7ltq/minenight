@@ -24,30 +24,41 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitTask;
 
-/**
- * Removes only reliably player-owned entities when their owner leaves an area.
- * Does not scan worlds or load chunks. Entity IDs are bounded and pruned on demand.
- */
-public final class MineNightEntityCleanup extends MineNightModule implements Listener {
+ 
+
+
+
+final class MineNightEntityCleanup implements Listener {
     private final Map<UUID, LinkedHashSet<UUID>> byOwner = new HashMap<>();
     private BukkitTask pruneTask;
     private boolean enabled;
+    private final MineNightPerformance performance;
+
+    MineNightEntityCleanup(MineNightPerformance performance) { this.performance = performance; }
+    private org.bukkit.configuration.file.FileConfiguration getConfig() { return performance.getConfig(); }
+    private de.minenight.allinone.MineNightAllInOne core() { return performance.core(); }
     private int maxTracked;
     private double minimumTeleportDistanceSquared;
 
-    @Override public void onEnable() {
-        saveDefaultConfig();
-        enabled = getConfig().getBoolean("enabled", true);
-        maxTracked = Math.max(32, Math.min(4096, getConfig().getInt("max-tracked-per-player", 1024)));
-        double minDistance = Math.max(0.0, getConfig().getDouble("minimum-teleport-distance-blocks", 2.0));
+    void start() {
+        enabled = getConfig().getBoolean("entity-cleanup.enabled", true);
+        maxTracked = Math.max(32, Math.min(4096, getConfig().getInt("entity-cleanup.max-tracked-per-player", 1024)));
+        double minDistance = Math.max(0.0, getConfig().getDouble("entity-cleanup.minimum-teleport-distance-blocks", 2.0));
         minimumTeleportDistanceSquared = minDistance * minDistance;
         if (enabled) Bukkit.getPluginManager().registerEvents(this, core());
     }
 
-    @Override public void onDisable() {
+    void stop() {
+        org.bukkit.event.HandlerList.unregisterAll(this);
         if (pruneTask != null) pruneTask.cancel();
         pruneTask = null;
         byOwner.clear();
+    }
+
+    void reload() {
+        org.bukkit.event.HandlerList.unregisterAll(this);
+        start();
+        if (!enabled) stop();
     }
 
     private void remember(Player owner, Entity entity) {
@@ -85,32 +96,40 @@ public final class MineNightEntityCleanup extends MineNightModule implements Lis
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
-        if (!getConfig().getBoolean("on-teleport", true)) return;
+        if (!getConfig().getBoolean("entity-cleanup.on-teleport", true)) return;
         Location from = event.getFrom();
         Location to = event.getTo();
         if (to == null) return;
-        if (!from.getWorld().equals(to.getWorld()) || from.distanceSquared(to) >= minimumTeleportDistanceSquared) {
+        boolean worldChanged = !from.getWorld().equals(to.getWorld());
+        double distanceSquared = worldChanged ? 0.0 : from.distanceSquared(to);
+        if (shouldCleanupTeleport(event.getCause(), worldChanged, distanceSquared, minimumTeleportDistanceSquared)) {
             cleanup(event.getPlayer().getUniqueId());
         }
     }
 
+    static boolean shouldCleanupTeleport(PlayerTeleportEvent.TeleportCause cause, boolean worldChanged,
+                                         double distanceSquared, double minimumDistanceSquared) {
+        return cause != PlayerTeleportEvent.TeleportCause.ENDER_PEARL
+                && (worldChanged || distanceSquared >= minimumDistanceSquared);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        if (getConfig().getBoolean("on-disconnect", true)) cleanup(event.getPlayer().getUniqueId());
+        if (getConfig().getBoolean("entity-cleanup.on-disconnect", true)) cleanup(event.getPlayer().getUniqueId());
         else byOwner.remove(event.getPlayer().getUniqueId());
         stopPruningIfEmpty();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRespawn(PlayerRespawnEvent event) {
-        if (getConfig().getBoolean("on-respawn", true)) cleanup(event.getPlayer().getUniqueId());
+        if (getConfig().getBoolean("entity-cleanup.on-respawn", true)) cleanup(event.getPlayer().getUniqueId());
     }
 
     private void cleanup(UUID owner) {
         Set<UUID> ids = byOwner.remove(owner);
         if (ids == null) return;
         for (UUID id : ids) {
-            // Bukkit.getEntity only resolves loaded entities: never force-load chunks.
+            
             Entity entity = Bukkit.getEntity(id);
             if (entity != null && entity.isValid() && !(entity instanceof Player)) entity.remove();
         }
