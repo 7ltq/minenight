@@ -13,7 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerLoginEvent;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerCommandSendEvent;
 import org.bukkit.event.server.ServerListPingEvent;
@@ -48,9 +48,9 @@ public final class MaintenanceModule extends MineNightModule implements Listener
         }
     }
     @EventHandler(priority = EventPriority.HIGHEST)
-    public void login(PlayerLoginEvent event) {
-        if (enabled && !staff(event.getPlayer()) && event.getResult() == PlayerLoginEvent.Result.ALLOWED)
-            event.disallow(PlayerLoginEvent.Result.KICK_OTHER, Component.text(NOTICE, NamedTextColor.RED));
+    public void login(AsyncPlayerPreLoginEvent event) {
+        if (enabled && !STAFF.contains(role(event.getUniqueId())) && event.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED)
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text(NOTICE, NamedTextColor.RED));
     }
     @EventHandler(priority = EventPriority.MONITOR)
     public void join(PlayerJoinEvent event) {
