@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -21,8 +21,20 @@ import org.bukkit.event.server.ServerListPingEvent;
 public final class MaintenanceModule extends MineNightModule implements Listener {
     private static final Set<String> STAFF = Set.of("helper","srhelper","seniorhelper","mod","moderator","srmod","seniormod","seniormoderator","admin","administrator","sradmin","senioradmin","senioradministrator","manager","srmanager","seniormanager","dev","developer","owner");
     private static final Set<String> CONTROL = Set.of("admin","administrator","sradmin","senioradmin","senioradministrator","manager","srmanager","seniormanager","dev","developer","owner");
-    private static final String NOTICE = "The server is currently under maintenance.";
+    private static final MiniMessage MINI = MiniMessage.miniMessage();
+    private static final Component NOTICE = MINI.deserialize(
+        "<bold><gradient:#4B63C4:#91B2FF>MINENIGHT</gradient></bold><newline><newline>"
+        + "<#F5BB65><bold>MAINTENANCE MODE</bold></#F5BB65><newline><newline>"
+        + "<#DCE5F5>The server is currently under maintenance.</#DCE5F5><newline>"
+        + "<#9AA8C0>We are working on improvements.</#9AA8C0><newline>"
+        + "<#9AA8C0>Please try again later.</#9AA8C0><newline><newline>"
+        + "<#91B2FF>minenight.de</#91B2FF>");
+    private static final Component MAINTENANCE_MOTD = MINI.deserialize(
+        "<bold><gradient:#4B63C4:#91B2FF>MINENIGHT</gradient></bold> <#64748B>•</#64748B> <#F5BB65><bold>MAINTENANCE</bold></#F5BB65>"
+        + "<newline><#A7B5D0>Currently offline for improvements.</#A7B5D0>");
     private volatile boolean enabled;
+    public boolean isMaintenanceActive() { return enabled; }
+    public Component maintenanceMotd() { return MAINTENANCE_MOTD; }
     private String role(UUID id) {
         var perms = MineNightPerms.getInstance();
         if (perms == null || perms.getPlayerDataManager() == null) return "";
@@ -44,23 +56,21 @@ public final class MaintenanceModule extends MineNightModule implements Listener
     }
     private void kickNonStaff() {
         for (Player p : List.copyOf(getServer().getOnlinePlayers())) {
-            if (!staff(p)) p.kick(Component.text(NOTICE, NamedTextColor.RED));
+            if (!staff(p)) p.kick(NOTICE);
         }
     }
     @EventHandler(priority = EventPriority.HIGHEST)
     public void login(AsyncPlayerPreLoginEvent event) {
         if (enabled && !STAFF.contains(role(event.getUniqueId())) && event.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED)
-            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text(NOTICE, NamedTextColor.RED));
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, NOTICE);
     }
     @EventHandler(priority = EventPriority.MONITOR)
     public void join(PlayerJoinEvent event) {
-        if (enabled && !staff(event.getPlayer())) event.getPlayer().kick(Component.text(NOTICE, NamedTextColor.RED));
+        if (enabled && !staff(event.getPlayer())) event.getPlayer().kick(NOTICE);
     }
     @EventHandler(priority = EventPriority.HIGHEST)
     public void ping(ServerListPingEvent event) {
-        if (enabled) event.motd(Component.text("MineNight", NamedTextColor.BLUE)
-            .append(Component.text(" | Maintenance", NamedTextColor.RED))
-            .append(Component.newline()).append(Component.text(NOTICE, NamedTextColor.GRAY)));
+        if (enabled) event.motd(MAINTENANCE_MOTD);
     }
     @EventHandler
     public void commands(PlayerCommandSendEvent event) {
