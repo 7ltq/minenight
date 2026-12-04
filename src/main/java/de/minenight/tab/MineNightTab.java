@@ -280,6 +280,12 @@ public final class MineNightTab extends de.minenight.allinone.MineNightModule im
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPing(ServerListPingEvent event) {
+        if (core().module("maintenance") instanceof de.minenight.allinone.MaintenanceModule maintenance
+                && maintenance.isMaintenanceActive()) {
+            event.motd(maintenance.maintenanceMotd());
+            if (motdEnabled && maxPlayersOverride >= 0) event.setMaxPlayers(maxPlayersOverride);
+            return;
+        }
         if (!motdEnabled) return;
         event.motd(motd);
         if (maxPlayersOverride >= 0) event.setMaxPlayers(maxPlayersOverride);
