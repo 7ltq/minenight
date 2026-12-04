@@ -14,6 +14,10 @@ softdepend:
 - Votifier
 - NuVotifier
 commands:
+  maintenance:
+    aliases: [maintenece, maintence]
+    description: Toggle staff-only maintenance mode.
+    usage: /maintenance on|off
   drop:
     usage: /drop <deepslate|bedrock>
   mnevent:
