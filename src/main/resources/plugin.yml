@@ -17,7 +17,7 @@ commands:
   maintenance:
     aliases: [maintenece, maintence]
     description: Toggle staff-only maintenance mode.
-    usage: /maintenance on|off
+    usage: /maintenance on [time] | off | until <time> | allow <player> | deny <player> | list | status
   drop:
     usage: /drop <deepslate|bedrock>
   mnevent:
