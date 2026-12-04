@@ -30,9 +30,13 @@ import java.util.UUID;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
+import java.util.Set;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 public final class MineNightSettings extends MineNightModule implements Listener {
     private final Map<UUID, Preferences> preferences = new ConcurrentHashMap<>();
+    private final Set<UUID> nightVision = ConcurrentHashMap.newKeySet();
     private final MiniMessage mini = MiniMessage.miniMessage();
     private File dataFile;
     private YamlConfiguration data;
@@ -69,14 +73,23 @@ public final class MineNightSettings extends MineNightModule implements Listener
                 preferences.put(uuid, new Preferences(data.getBoolean(key + ".chat", true),
                         data.getBoolean(key + ".tpa", true), data.getBoolean(key + ".tpahere", true),
                         data.getBoolean(key + ".rekit", true), WorldTime.parse(data.getString(key + ".world-time", "SERVER"))));
+                if (data.getBoolean(key + ".night-vision", false)) nightVision.add(uuid);
             } catch (IllegalArgumentException ignored) {}
         }
         getCommand("settings").setExecutor(this);
+        getCommand("nightvision").setExecutor(this);
+        getCommand("nightvision").setTabCompleter(this);
         Bukkit.getPluginManager().registerEvents(this, core());
-        Bukkit.getOnlinePlayers().forEach(this::applyTime);
+        Bukkit.getOnlinePlayers().forEach(this::applySettings);
+        Bukkit.getScheduler().runTaskTimer(core(), () -> Bukkit.getOnlinePlayers().forEach(p -> {
+            if (nightVision.contains(p.getUniqueId())) applyNightVision(p);
+        }), 40L, 40L);
     }
 
-    @Override public void onDisable() { saveData(); }
+    @Override public void onDisable() {
+        saveData();
+        Bukkit.getOnlinePlayers().forEach(this::removeOwnNightVision);
+    }
 
     private Preferences get(UUID id) { return preferences.getOrDefault(id, DEFAULT); }
     public boolean allowsChat(UUID id) { return get(id).chat(); }
@@ -85,16 +98,43 @@ public final class MineNightSettings extends MineNightModule implements Listener
     public boolean rekitOnRespawn(UUID id) { return get(id).rekit(); }
     private void applyTime(Player player) { get(player.getUniqueId()).time().apply(player); }
 
-    @EventHandler public void onJoin(PlayerJoinEvent event) { applyTime(event.getPlayer()); }
-    @EventHandler public void onWorldChange(PlayerChangedWorldEvent event) { applyTime(event.getPlayer()); }
+    private void applySettings(Player player) { applyTime(player); applyNightVision(player); }
+    private boolean ownEffect(PotionEffect effect) {
+        return effect != null && effect.getDuration() == PotionEffect.INFINITE_DURATION && effect.getAmplifier() == 0
+                && !effect.isAmbient() && !effect.hasParticles() && !effect.hasIcon();
+    }
+    private void removeOwnNightVision(Player player) {
+        if (ownEffect(player.getPotionEffect(PotionEffectType.NIGHT_VISION))) player.removePotionEffect(PotionEffectType.NIGHT_VISION);
+    }
+    private void applyNightVision(Player player) {
+        if (!nightVision.contains(player.getUniqueId())) return;
+        if (player.getPotionEffect(PotionEffectType.NIGHT_VISION) == null)
+            player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, PotionEffect.INFINITE_DURATION, 0, false, false, false));
+    }
+    private void setNightVision(Player player, boolean enabled) {
+        UUID id = player.getUniqueId();
+        preferences.putIfAbsent(id, DEFAULT);
+        if (enabled) { nightVision.add(id); applyNightVision(player); }
+        else { nightVision.remove(id); removeOwnNightVision(player); }
+        saveData();
+        player.sendMessage(de.minenight.allinone.MineNightMessages.format("Night Vision " + (enabled ? "§aenabled." : "§cdisabled.")));
+    }
+    @EventHandler public void onJoin(PlayerJoinEvent event) { applySettings(event.getPlayer()); }
+    @EventHandler public void onWorldChange(PlayerChangedWorldEvent event) { applySettings(event.getPlayer()); }
     @EventHandler public void onRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
-        Bukkit.getScheduler().runTask(core(), () -> { if (player.isOnline()) applyTime(player); });
+        Bukkit.getScheduler().runTask(core(), () -> { if (player.isOnline()) applySettings(player); });
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
             sender.sendMessage(de.minenight.allinone.MineNightMessages.format("This command is for players only."));
+            return true;
+        }
+        if (command.getName().equalsIgnoreCase("nightvision")) {
+            if (args.length == 0) setNightVision(player, !nightVision.contains(player.getUniqueId()));
+            else if (args.length == 1 && (args[0].equalsIgnoreCase("on") || args[0].equalsIgnoreCase("off"))) setNightVision(player, args[0].equalsIgnoreCase("on"));
+            else player.sendMessage(de.minenight.allinone.MineNightMessages.format("Usage: /nightvision [on|off]"));
             return true;
         }
         if (args.length != 0) {
@@ -129,6 +169,7 @@ public final class MineNightSettings extends MineNightModule implements Listener
         MenuTooltip.setting(meta, "World Time", List.of("Set your personal", "ingame world time"), "Selected", p.time().name(), true, "Click to cycle");
         clock.setItemMeta(meta);
         inv.setItem(16, clock);
+        inv.setItem(22, setting(Material.GOLDEN_CARROT, "Night Vision", nightVision.contains(id), "See clearly in the dark", "without particles"));
     }
 
     private ItemStack setting(Material material, String name, boolean enabled, String... description) {
@@ -147,7 +188,9 @@ public final class MineNightSettings extends MineNightModule implements Listener
         if (event.getClickedInventory() != event.getView().getTopInventory()) return;
         UUID id = player.getUniqueId();
         int slot = event.getSlot();
-        if (slot == 13 && core().module("tpa") instanceof de.minenight.tpa.MineNightTPA tpa) {
+        if (slot == 22) {
+            setNightVision(player, !nightVision.contains(id));
+        } else if (slot == 13 && core().module("tpa") instanceof de.minenight.tpa.MineNightTPA tpa) {
             tpa.toggleAuto(player);
         } else if (slot == 14 && core().module("tab") instanceof de.minenight.tab.MineNightTab tab) {
             tab.setIpVisible(player, !tab.isIpVisible(id));
@@ -186,6 +229,12 @@ public final class MineNightSettings extends MineNightModule implements Listener
         event.viewers().removeIf(viewer -> viewer instanceof Player player && !allowsChat(player.getUniqueId()));
     }
 
+    @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (command.getName().equalsIgnoreCase("nightvision") && args.length == 1)
+            return List.of("on", "off").stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        return List.of();
+    }
+
     private void saveData() {
         if (data == null) return;
         for (Map.Entry<UUID, Preferences> entry : preferences.entrySet()) {
@@ -196,6 +245,7 @@ public final class MineNightSettings extends MineNightModule implements Listener
             data.set(key + ".tpahere", p.tpahere());
             data.set(key + ".rekit", p.rekit());
             data.set(key + ".world-time", p.time().name());
+            data.set(key + ".night-vision", nightVision.contains(entry.getKey()));
         }
         try { data.save(dataFile); }
         catch (IOException exception) { getLogger().warning("Unable to save player settings: " + exception.getMessage()); }
